@@ -1,0 +1,113 @@
+import { AppError } from "./errors";
+
+/**
+ * The safety rules. Search, menu, cart, preview and place_order all call
+ * dishViolations(), so there is exactly one definition of "safe for this user".
+ */
+
+export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+export type Diet = (typeof DIETS)[number];
+
+export const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "fish", "shellfish"] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+export type VegType = "veg" | "egg" | "nonveg";
+
+export interface DishFacts {
+  name: string;
+  veg_type: VegType;
+  jain_friendly: boolean;
+  allergens: Allergen[];
+}
+
+export interface Violation {
+  code: "ALLERGEN_CONFLICT" | "DIET_CONFLICT";
+  message: string;
+}
+
+export function dietAllows(diet: Diet, dish: DishFacts): boolean {
+  switch (diet) {
+    case "nonveg":
+      return true;
+    case "eggetarian":
+      return dish.veg_type !== "nonveg";
+    case "veg":
+      return dish.veg_type === "veg";
+    case "jain":
+      return dish.veg_type === "veg" && dish.jain_friendly;
+  }
+}
+
+export function dishViolations(dish: DishFacts, user: { diet: Diet; allergens: Allergen[] }): Violation[] {
+  const violations: Violation[] = [];
+  const hits = dish.allergens.filter((a) => user.allergens.includes(a));
+  if (hits.length > 0) {
+    violations.push({
+      code: "ALLERGEN_CONFLICT",
+      message: `${dish.name} contains ${hits.join(", ")}, which is on the user's allergen list.`,
+    });
+  }
+  if (!dietAllows(user.diet, dish)) {
+    violations.push({
+      code: "DIET_CONFLICT",
+      message: `${dish.name} does not fit the user's ${user.diet} diet.`,
+    });
+  }
+  return violations;
+}
+
+/** Everyday words people use, mapped onto the allergens the dataset tracks. */
+const ALIASES: Record<string, Allergen[]> = {
+  milk: ["dairy"],
+  lactose: ["dairy"],
+  wheat: ["gluten"],
+  soya: ["soy"],
+  soybean: ["soy"],
+  groundnut: ["peanut"],
+  nut: ["peanut", "tree_nut"],
+  treenut: ["tree_nut"],
+  cashew: ["tree_nut"],
+  almond: ["tree_nut"],
+  walnut: ["tree_nut"],
+  pistachio: ["tree_nut"],
+  seafood: ["fish", "shellfish"],
+  prawn: ["shellfish"],
+  shrimp: ["shellfish"],
+  crab: ["shellfish"],
+};
+
+/**
+ * Turns user input into known allergens. An allergen we have no data for is
+ * rejected: storing it silently would make the user think they are protected.
+ */
+export function normalizeAllergens(input: string[]): Allergen[] {
+  const result = new Set<Allergen>();
+  for (const raw of input) {
+    const word = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (word === "") continue;
+    const candidates = [word, word.replace(/s$/, "")];
+    const known = ALLERGENS.find((a) => candidates.includes(a));
+    const alias = candidates.map((c) => ALIASES[c]).find((a) => a !== undefined);
+    if (known) result.add(known);
+    else if (alias) alias.forEach((a) => result.add(a));
+    else {
+      throw new AppError(
+        "INVALID_INPUT",
+        `We have no data for the allergen "${raw}", so we cannot protect against it. Supported: ${ALLERGENS.join(", ")}.`,
+      );
+    }
+  }
+  return [...result].sort();
+}
+
+/** Orders above this always need a second, separate confirmation. */
+export const HIGH_VALUE_LIMIT = 2000;
+
+export type ReconfirmReason = "ABOVE_2000" | "OVER_BUDGET";
+
+export function reconfirmReasons(total: number, budget: number | null): ReconfirmReason[] {
+  const reasons: ReconfirmReason[] = [];
+  if (total > HIGH_VALUE_LIMIT) reasons.push("ABOVE_2000");
+  if (budget !== null && total > budget) reasons.push("OVER_BUDGET");
+  return reasons;
+}
