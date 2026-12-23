@@ -1,0 +1,64 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius);
+  font-weight: 650;
+  white-space: nowrap;
+  transition: transform 80ms, background-color 120ms;
+}
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.main {
+  background: var(--marigold);
+  color: var(--ink);
+}
+.main:hover:not(:disabled) {
+  background: #ffc64a;
+}
+.plain {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.plain:hover:not(:disabled) {
+  background: rgb(0 0 0 / 0.06);
+}
+.quiet {
+  background: transparent;
+  padding: 0 10px;
+}
+.quiet:hover:not(:disabled) {
+  background: rgb(0 0 0 / 0.06);
+}
+.button:disabled {
+  background: var(--line);
+  color: var(--ink-soft);
+}
+
+.vegMark {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rule {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--cloth-deep);
+  box-shadow: inset 0 0 0 1.5px var(--cloth);
+  font-size: 14px;
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 1.35;
+}

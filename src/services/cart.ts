@@ -1,5 +1,6 @@
 import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
+import type { CartView } from "../mcp/schemas";
 import { travelMinutes } from "../domain/geo";
 import { dishViolations, reconfirmReasons, type Allergen, type VegType } from "../domain/rules";
 import { lockUser, type User } from "./users";
@@ -41,7 +42,7 @@ const loadCart = (db: Db, userId: string) =>
     [userId],
   );
 
-export async function viewCart(db: Db, user: User) {
+export async function viewCart(db: Db, user: User): Promise<CartView> {
   const rows = await loadCart(db, user.id);
   const first = rows[0];
   const total = rows.reduce((sum, r) => sum + r.price * r.quantity, 0);
@@ -55,6 +56,7 @@ export async function viewCart(db: Db, user: User) {
     items: rows.map((r) => ({
       dish_id: r.dish_id,
       name: r.name,
+      veg_type: r.veg_type,
       quantity: r.quantity,
       unit_price: r.price,
       line_total: r.price * r.quantity,
@@ -67,8 +69,6 @@ export async function viewCart(db: Db, user: User) {
     problems,
   };
 }
-
-export type CartView = Awaited<ReturnType<typeof viewCart>>;
 
 export async function addToCart(
   db: Db,
@@ -100,7 +100,7 @@ export async function addToCart(
     }
     await tx.query(
       `INSERT INTO cart_items (user_id, dish_id, quantity) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id, dish_id) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
+       ON CONFLICT (user_id, dish_id, shared) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
       [user.id, dish.dish_id, input.quantity],
     );
     return viewCart(tx, user);

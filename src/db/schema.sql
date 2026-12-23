@@ -43,6 +43,16 @@ CREATE TABLE IF NOT EXISTS users (
   created_at     timestamptz NOT NULL DEFAULT now()
 );
 
+-- A shared table. Friends join with the code in the invite link, each as their own
+-- user with their own diet and allergies. Someone eating alone has no table.
+CREATE TABLE IF NOT EXISTS dining_tables (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code       text NOT NULL UNIQUE,
+  host_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  closed_at  timestamptz
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS table_id uuid REFERENCES dining_tables (id) ON DELETE SET NULL;
+
 -- Only a SHA-256 of each token is stored, so a database leak exposes no logins.
 CREATE TABLE IF NOT EXISTS tokens (
   token_hash  text PRIMARY KEY,
@@ -51,11 +61,19 @@ CREATE TABLE IF NOT EXISTS tokens (
   expires_at  timestamptz NOT NULL
 );
 
+-- Wrong passwords, counted so that guessing can be stopped.
+CREATE TABLE IF NOT EXISTS login_failures (
+  email  text NOT NULL,
+  at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_failures_email ON login_failures (email, at);
+
 CREATE TABLE IF NOT EXISTS cart_items (
-  user_id   uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_id   uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,  -- the person who will eat it
   dish_id   text NOT NULL REFERENCES dishes (id),
+  shared    boolean NOT NULL DEFAULT false,  -- true: the whole table eats it, so everyone's rules apply
   quantity  integer NOT NULL CHECK (quantity BETWEEN 1 AND 50),
-  PRIMARY KEY (user_id, dish_id)
+  PRIMARY KEY (user_id, dish_id, shared)
 );
 
 CREATE TABLE IF NOT EXISTS confirmations (
@@ -72,6 +90,7 @@ CREATE TABLE IF NOT EXISTS orders (
   id               text PRIMARY KEY,
   user_id          uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   restaurant_id    text NOT NULL REFERENCES restaurants (id),
+  table_id         uuid REFERENCES dining_tables (id) ON DELETE SET NULL,  -- null when ordered alone
   confirmation_id  text NOT NULL UNIQUE REFERENCES confirmations (id),
   total            integer NOT NULL,
   address          text NOT NULL,
@@ -84,10 +103,21 @@ CREATE INDEX IF NOT EXISTS orders_user ON orders (user_id, placed_at DESC);
 
 -- Name and price are copied so old orders stay correct if the menu changes.
 CREATE TABLE IF NOT EXISTS order_items (
-  order_id  text NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
-  dish_id   text NOT NULL REFERENCES dishes (id),
-  name      text NOT NULL,
-  price     integer NOT NULL,
-  quantity  integer NOT NULL,
-  PRIMARY KEY (order_id, dish_id)
+  order_id    text NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+  eater_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  eater_name  text NOT NULL,
+  dish_id     text NOT NULL REFERENCES dishes (id),
+  shared      boolean NOT NULL,
+  name        text NOT NULL,
+  price       integer NOT NULL,
+  quantity    integer NOT NULL,
+  PRIMARY KEY (order_id, eater_id, dish_id, shared)
+);
+
+-- One conversation with Genie per user, as AI SDK messages. json rather than jsonb
+-- keeps the key order, so the model provider's prompt cache still recognises it.
+CREATE TABLE IF NOT EXISTS chats (
+  user_id     uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  messages    json NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now()
 );

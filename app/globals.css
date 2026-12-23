@@ -1,0 +1,131 @@
+/* An Irani cafe: painted wall, red checked cloth, steel plates, paper bill. */
+:root {
+  color-scheme: light;
+
+  --wall: #0b6663;        /* teal wall paint: header, landing page, user's messages */
+  --wall-deep: #074543;
+  --wall-pale: #d9ebe8;
+  --cloth: #d2352b;       /* the red of the checked cloth and the enamel rules board */
+  --cloth-deep: #9f211a;
+  --marigold: #ffb81c;    /* only for the one main action on a screen */
+  --marigold-deep: #e39a00;
+
+  --marble: #ffffff;
+  --ink: #1b2422;
+  --ink-soft: #56625e;
+  --line: #d9dfdc;
+
+  --paper: #fcfcf8;       /* thermal bill */
+  --ticket: #fff1ad;      /* kitchen ticket, the yellow copy */
+  --stamp: #b3201a;       /* rubber stamp: refusals and errors */
+
+  --steel-light: #f4f6f7;
+  --steel: #cfd6d9;
+  --steel-dark: #87949a;
+
+  --veg: #0a7d33;         /* the marks printed on Indian food packets */
+  --nonveg: #8a3a16;
+  --egg: #a86d00;
+
+  --sign: var(--font-sign), "Yatra One", Georgia, serif;
+  --ui: var(--font-ui), "Anek Devanagari", system-ui, sans-serif;
+  --bill: var(--font-bill), "Sometype Mono", ui-monospace, monospace;
+
+  --radius: 10px;
+  --shadow-paper: 0 1px 2px rgb(40 10 5 / 0.25), 0 10px 24px rgb(40 10 5 / 0.22);
+  --shadow-steel: 0 2px 3px rgb(40 10 5 / 0.35), 0 14px 22px rgb(40 10 5 / 0.28);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--marble);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--ui);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2 {
+  font: 400 40px/1.05 var(--sign);
+  text-wrap: balance;
+}
+h2 {
+  font-size: 30px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--marigold);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The checked cloth. Two half-strength stripes make the solid square where they cross. */
+.cloth {
+  --check: 34px;
+  background-color: #fffdfb;
+  background-image:
+    linear-gradient(90deg, rgb(210 53 43 / 0.62) 50%, transparent 50%),
+    linear-gradient(rgb(210 53 43 / 0.62) 50%, transparent 50%);
+  background-size: calc(var(--check) * 2) calc(var(--check) * 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

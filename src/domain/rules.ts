@@ -20,6 +20,13 @@ export interface DishFacts {
   allergens: Allergen[];
 }
 
+/** Whoever will eat the dish. A User is one, and so is a guest at a shared table. */
+export interface Eater {
+  name: string;
+  diet: Diet;
+  allergens: Allergen[];
+}
+
 export interface Violation {
   code: "ALLERGEN_CONFLICT" | "DIET_CONFLICT";
   message: string;
@@ -38,22 +45,35 @@ export function dietAllows(diet: Diet, dish: DishFacts): boolean {
   }
 }
 
-export function dishViolations(dish: DishFacts, user: { diet: Diet; allergens: Allergen[] }): Violation[] {
+/** The messages name the person, because at a shared table every guest has different rules. */
+export function dishViolations(dish: DishFacts, eater: Eater): Violation[] {
   const violations: Violation[] = [];
-  const hits = dish.allergens.filter((a) => user.allergens.includes(a));
+  const hits = dish.allergens.filter((a) => eater.allergens.includes(a)).map((a) => a.replace("_", " "));
   if (hits.length > 0) {
     violations.push({
       code: "ALLERGEN_CONFLICT",
-      message: `${dish.name} contains ${hits.join(", ")}, which is on the user's allergen list.`,
+      message: `${dish.name} contains ${hits.join(" and ")}, which ${eater.name} must avoid.`,
     });
   }
-  if (!dietAllows(user.diet, dish)) {
+  if (!dietAllows(eater.diet, dish)) {
     violations.push({
       code: "DIET_CONFLICT",
-      message: `${dish.name} does not fit the user's ${user.diet} diet.`,
+      message: `${dish.name} does not fit ${eater.name}'s ${eater.diet} diet.`,
     });
   }
   return violations;
+}
+
+/** Strictest first. Each diet allows everything the diets before it allow. */
+const STRICTEST_FIRST: Diet[] = ["jain", "veg", "eggetarian", "nonveg"];
+
+/** The rules for a dish that several people share: the strictest diet and everyone's allergens. */
+export function sharedRules(eaters: Eater[]): Eater {
+  return {
+    name: "someone at the table",
+    diet: STRICTEST_FIRST.find((diet) => eaters.some((e) => e.diet === diet)) ?? "nonveg",
+    allergens: ALLERGENS.filter((a) => eaters.some((e) => e.allergens.includes(a))),
+  };
 }
 
 /** Everyday words people use, mapped onto the allergens the dataset tracks. */

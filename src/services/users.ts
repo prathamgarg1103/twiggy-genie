@@ -16,6 +16,8 @@ export interface User {
   lat: number;
   lng: number;
   budget: number | null;
+  /** The shared table this user sits at. Null when eating alone or after the host closed it. */
+  table_id: string | null;
 }
 
 export interface ProfileInput {
@@ -30,7 +32,9 @@ export interface ProfileInput {
 export type TokenKind = "session" | "mcp" | "eval";
 
 const TOKEN_DAYS: Record<TokenKind, number> = { session: 30, mcp: 60, eval: 7 };
-const USER_COLUMNS = "id, email, name, diet, allergens, city, address, lat, lng, budget";
+const USER_COLUMNS = `
+  id, email, name, diet, allergens, city, address, lat, lng, budget,
+  (SELECT t.id FROM dining_tables t WHERE t.id = users.table_id AND t.closed_at IS NULL) AS table_id`;
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -82,11 +86,16 @@ export async function logIn(db: Db, email: string, password: string): Promise<Us
   return user;
 }
 
+/** A user without a login: a friend who joined by link, or someone trying the app. */
+export async function createGuest(db: Db, profile: ProfileInput): Promise<User> {
+  return insertUser(db, profile, null, null);
+}
+
 export async function createEvalUser(
   db: Db,
   input: { diet: Diet; allergens: string[]; city: City; budget: number | null },
 ): Promise<User> {
-  return insertUser(db, { ...input, name: "Eval user", address: `Test address, ${input.city}` }, null, null);
+  return createGuest(db, { ...input, name: "Eval user", address: `Test address, ${input.city}` });
 }
 
 export async function updateProfile(db: Db, userId: string, profile: ProfileInput): Promise<User> {

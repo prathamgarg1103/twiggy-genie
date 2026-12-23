@@ -1,29 +1,45 @@
 import { z } from "zod";
 import { STAGES } from "../domain/lifecycle";
-import { ALLERGENS } from "../domain/rules";
+import { ALLERGENS, DIETS, type ReconfirmReason } from "../domain/rules";
 
-/** Typed inputs and outputs for the MCP tools. REST reuses the input schemas. */
+/**
+ * Typed inputs and outputs for the MCP tools. REST reuses the inputs, and the
+ * services, Genie and the web app take their types from here, so changing a
+ * tool's output is a compile error everywhere it matters.
+ */
+
+const exclude_allergens = z
+  .array(z.string().max(40))
+  .max(20)
+  .optional()
+  .describe("Extra allergens to avoid for this request. Those in the user's profile are always excluded.");
+
+const cuisine = z
+  .string()
+  .max(50)
+  .optional()
+  .describe("One of: South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Seafood, Desserts.");
+const max_price = z.number().positive().optional().describe("Highest price in rupees for one dish.");
+const limit = z.number().int().min(1).max(20).optional().describe("How many restaurants to return. Default 5.");
 
 export const searchInput = {
   query: z.string().max(100).optional().describe("Words from a dish or restaurant name, e.g. 'paneer biryani'."),
-  cuisine: z
-    .string()
-    .max(50)
-    .optional()
-    .describe("One of: South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Seafood, Desserts."),
+  cuisine,
   veg_only: z.boolean().optional().describe("Only vegetarian dishes. The user's own diet is always applied anyway."),
-  max_price: z.number().positive().optional().describe("Highest price in rupees for one dish."),
+  max_price,
   min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating."),
   max_eta_minutes: z.number().positive().optional().describe("Longest delivery time, preparation plus travel."),
   min_spice: z.number().int().min(0).max(5).optional().describe("0 is not spicy, 5 is hottest. Use 3 for 'spicy'."),
   max_spice: z.number().int().min(0).max(5).optional().describe("Use 1 for 'mild'."),
-  exclude_allergens: z
-    .array(z.string())
-    .optional()
-    .describe("Extra allergens to avoid for this request. Those in the user's profile are always excluded."),
+  exclude_allergens,
   include_closed: z.boolean().optional().describe("Also show closed restaurants, which cannot take orders."),
   sort_by: z.enum(["rating", "price", "eta"]).optional(),
-  limit: z.number().int().min(1).max(20).optional().describe("How many restaurants to return. Default 5."),
+  limit,
+};
+
+export const menuInput = {
+  restaurant_id: z.string().describe("Restaurant id such as R001."),
+  exclude_allergens,
 };
 
 export const addToCartInput = {
@@ -33,6 +49,7 @@ export const addToCartInput = {
     .boolean()
     .default(false)
     .describe("Empty the cart first. Use only after the user agrees to switch restaurants."),
+  exclude_allergens,
 };
 
 export const updateCartInput = {
@@ -40,20 +57,57 @@ export const updateCartInput = {
   quantity: z.number().int().min(0).max(50).describe("The new quantity. 0 removes the dish."),
 };
 
+/** Added to the search and cart tools only for the host of a shared table. */
+export const forGuestInput = {
+  for_guest: z
+    .string()
+    .max(40)
+    .optional()
+    .describe(
+      "Whose dish this is: a guest's name from view_cart, or 'everyone' for a dish the whole table shares. Leave out for the user's own.",
+    ),
+};
+
+export const orderIdInput = { order_id: z.string().describe("The id from place_order or list_orders.") };
+
+export const placeInput = {
+  confirmation_id: z
+    .string()
+    .describe("The id from preview_order, or the newer one returned with RECONFIRMATION_REQUIRED."),
+};
+
+export const addAllergyInput = {
+  allergen: z.string().max(40).describe("What the user said they are allergic to, e.g. 'peanut' or 'milk'."),
+};
+
+export const tableSearchInput = {
+  query: z.string().max(100).optional().describe("Words from a dish or restaurant name."),
+  cuisine,
+  max_price,
+  limit,
+};
+
+const vegType = z.enum(["veg", "egg", "nonveg"]);
+const allergenList = z.array(z.enum(ALLERGENS));
+const restaurantRef = z.object({ restaurant_id: z.string(), name: z.string() });
+
 const dish = z.object({
   dish_id: z.string(),
   name: z.string(),
   price: z.number(),
-  veg_type: z.enum(["veg", "egg", "nonveg"]),
+  veg_type: vegType,
   jain_friendly: z.boolean(),
   spice_level: z.number(),
-  allergens: z.array(z.enum(ALLERGENS)),
+  allergens: allergenList,
   rating: z.number(),
   eta_minutes: z.number(),
 });
 
+const budget = z.number().nullable().describe("The user's usual budget per order in rupees, or null for none.");
+
 export const searchOutput = {
   city: z.string(),
+  budget,
   restaurants: z.array(
     z.object({
       restaurant_id: z.string(),
@@ -61,7 +115,8 @@ export const searchOutput = {
       cuisine: z.string(),
       rating: z.number(),
       is_open: z.boolean(),
-      matching_dishes: z.array(dish),
+      matching_dishes: z.array(dish).describe("The best 5 at most. get_menu has the rest."),
+      total_matching_dishes: z.number(),
     }),
   ),
   total_restaurants: z.number(),
@@ -87,27 +142,42 @@ export const menuOutput = {
   open_hours: z.string(),
   is_open: z.boolean(),
   delivers_to_user: z.boolean(),
+  budget,
   dishes: z.array(dish.extend({ allowed_for_user: z.boolean(), blocked_reasons: z.array(z.string()) })),
 };
 
 const reasons = z.array(z.enum(["ABOVE_2000", "OVER_BUDGET"]));
+const eatenBy = z.string().optional().describe("At a shared table: who eats it, or 'everyone'.");
 
 export const cartOutput = {
-  restaurant: z.object({ restaurant_id: z.string(), name: z.string() }).nullable(),
+  restaurant: restaurantRef.nullable(),
   items: z.array(
     z.object({
       dish_id: z.string(),
       name: z.string(),
+      veg_type: vegType,
       quantity: z.number(),
       unit_price: z.number(),
       line_total: z.number(),
+      for: eatenBy,
     }),
   ),
   total: z.number(),
-  budget: z.number().nullable(),
+  budget,
   eta_minutes: z.number().nullable(),
   needs_extra_confirmation: reasons,
   problems: z.array(z.string()).describe("Why this cart cannot be ordered right now. Empty when it can."),
+  guests: z
+    .array(
+      z.object({
+        name: z.string(),
+        diet: z.enum(DIETS),
+        allergens: allergenList,
+        amount: z.number().describe("Their share of the total. Shared dishes are split equally."),
+      }),
+    )
+    .optional()
+    .describe("Everyone at the shared table with their rules, host first. Absent when the user orders alone."),
 };
 
 export const previewOutput = {
@@ -120,17 +190,24 @@ export const previewOutput = {
 export const orderOutput = {
   order_id: z.string(),
   status: z.enum([...STAGES, "CANCELLED"]),
-  restaurant: z.object({ restaurant_id: z.string(), name: z.string() }),
+  restaurant: restaurantRef,
   total: z.number(),
   address: z.string(),
-  eta_minutes: z.number(),
+  placed_at: z.string(),
+  eta_minutes: z
+    .number()
+    .nullable()
+    .describe("Minutes left until delivery on the simulated clock. 0 once delivered, null once cancelled."),
   can_cancel: z.boolean(),
   timeline: z.array(z.object({ status: z.enum(STAGES), at: z.string(), reached: z.boolean() })),
-  items: z.array(z.object({ dish_id: z.string(), name: z.string(), price: z.number(), quantity: z.number() })),
+  items: z.array(
+    z.object({ dish_id: z.string(), name: z.string(), price: z.number(), quantity: z.number(), for: eatenBy }),
+  ),
 };
 
 export const placeOutput = {
   status: z.enum(["PLACED", "RECONFIRMATION_REQUIRED"]),
+  message: z.string().describe("What happened and what to do next."),
   order: z.object(orderOutput).optional().describe("Present only when the order was placed."),
   reasons: reasons.optional().describe("Why the user must be asked again. No order exists yet."),
   total: z.number().optional(),
@@ -138,3 +215,77 @@ export const placeOutput = {
   confirmation_id: z.string().optional().describe("The new id to use once the user has agreed again."),
   expires_at: z.string().optional(),
 };
+
+export const listOrdersOutput = {
+  orders: z
+    .array(
+      z.object({
+        order_id: z.string(),
+        status: z.enum([...STAGES, "CANCELLED"]),
+        restaurant: restaurantRef,
+        total: z.number(),
+        placed_at: z.string(),
+        items: z.array(z.object({ dish_id: z.string(), name: z.string(), quantity: z.number() })),
+      }),
+    )
+    .describe("Newest first, 20 at most."),
+  usual: z
+    .object({
+      restaurant: restaurantRef,
+      items: z.array(z.object({ dish_id: z.string(), name: z.string(), quantity: z.number() })),
+      times_ordered: z.number(),
+    })
+    .nullable()
+    .describe("The exact order this user has repeated most often, or null if they never repeated one."),
+};
+
+export const addAllergyOutput = {
+  allergens: allergenList.describe("The user's full allergen list after the change."),
+  cart_problems: z.array(z.string()).describe("Dishes already in the cart that now break a rule."),
+};
+
+const tableDish = z.object({ dish_id: z.string(), name: z.string(), price: z.number() });
+
+export const tableSearchOutput = {
+  restaurants: z
+    .array(
+      z.object({
+        restaurant_id: z.string(),
+        name: z.string(),
+        cuisine: z.string(),
+        rating: z.number(),
+        eta_minutes: z.number().describe("For its quickest dish that somebody at the table can eat."),
+        fewest_options: z.number().describe("How many dishes the person with the least choice can eat here."),
+        options: z
+          .array(z.object({ name: z.string(), dishes: z.number(), examples: z.array(tableDish) }))
+          .describe("For each person: how many dishes they can eat here, with up to 3 examples."),
+        shareable: z.array(tableDish).describe("Up to 3 dishes that are safe for everyone at the table."),
+      }),
+    )
+    .describe("Only places where everyone can eat something, best for the person with the least choice first."),
+  left_out: z.number().describe("Matching restaurants removed because at least one person could eat nothing there."),
+};
+
+type Of<S extends z.ZodRawShape> = z.output<z.ZodObject<S>>;
+export type SearchFilters = Of<typeof searchInput>;
+export type TableSearchFilters = Of<typeof tableSearchInput>;
+export type SearchResult = Of<typeof searchOutput>;
+export type MenuResult = Of<typeof menuOutput>;
+export type CartView = Of<typeof cartOutput>;
+export type OrderPreview = Of<typeof previewOutput>;
+export type OrderView = Of<typeof orderOutput>;
+/** MCP needs one flat object in placeOutput. In our own code these are two separate cases. */
+export type PlaceResult =
+  | { status: "PLACED"; message: string; order: OrderView }
+  | {
+      status: "RECONFIRMATION_REQUIRED";
+      message: string;
+      reasons: ReconfirmReason[];
+      total: number;
+      budget: number | null;
+      confirmation_id: string;
+      expires_at: string;
+    };
+export type OrderHistory = Of<typeof listOrdersOutput>;
+export type AllergyResult = Of<typeof addAllergyOutput>;
+export type TableSearchResult = Of<typeof tableSearchOutput>;

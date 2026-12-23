@@ -12,11 +12,16 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "eval": "tsx evals/run.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/react": "^4.0.214",
     "@electric-sql/pglite": "^0.6.4",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@vercel/functions": "^4.0.7",
+    "ai": "^7.1.18",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",

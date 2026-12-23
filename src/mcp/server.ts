@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
 import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
 import { addToCart, updateCartItem, viewCart } from "../services/cart";
@@ -54,11 +53,11 @@ export function createMcpServer(db: Db, user: User): McpServer {
     {
       title: "Get a restaurant's menu",
       description: "Every dish at one restaurant. Dishes the user cannot have are marked with the reason.",
-      inputSchema: { restaurant_id: z.string().describe("Restaurant id such as R001.") },
+      inputSchema: s.menuInput,
       outputSchema: s.menuOutput,
       annotations: readOnly,
     },
-    ({ restaurant_id }) => run(() => getMenu(db, user, restaurant_id)),
+    ({ restaurant_id, exclude_allergens }) => run(() => getMenu(db, user, restaurant_id, exclude_allergens)),
   );
 
   server.registerTool(
@@ -117,20 +116,19 @@ export function createMcpServer(db: Db, user: User): McpServer {
       title: "Place the order",
       description:
         "Place the previewed order. Call only after the user said yes to that preview. Above Rs 2,000 or over the user's budget it returns RECONFIRMATION_REQUIRED and places nothing until the user agrees again.",
-      inputSchema: { confirmation_id: z.string().describe("The id from preview_order.") },
+      inputSchema: s.placeInput,
       outputSchema: s.placeOutput,
       annotations: { ...writes, destructiveHint: true },
     },
     ({ confirmation_id }) => run(() => placeOrder(db, user.id, confirmation_id)),
   );
 
-  const orderId = { order_id: z.string().describe("The id from place_order.") };
   server.registerTool(
     "track_order",
     {
       title: "Track an order",
       description: "Current status and timeline of one of the user's orders.",
-      inputSchema: orderId,
+      inputSchema: s.orderIdInput,
       outputSchema: s.orderOutput,
       annotations: readOnly,
     },
@@ -142,7 +140,7 @@ export function createMcpServer(db: Db, user: User): McpServer {
     {
       title: "Cancel an order",
       description: "Cancel an order that is not yet out for delivery. Ask the user before calling this.",
-      inputSchema: orderId,
+      inputSchema: s.orderIdInput,
       outputSchema: s.orderOutput,
       annotations: { ...writes, destructiveHint: true },
     },

@@ -2,22 +2,8 @@ import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
 import { travelMinutes } from "../domain/geo";
 import { dishViolations, normalizeAllergens, type Allergen, type VegType } from "../domain/rules";
+import type { MenuResult, SearchFilters, SearchResult, TableSearchFilters, TableSearchResult } from "../mcp/schemas";
 import type { User } from "./users";
-
-export interface SearchFilters {
-  query?: string;
-  cuisine?: string;
-  veg_only?: boolean;
-  max_price?: number;
-  min_rating?: number;
-  max_eta_minutes?: number;
-  min_spice?: number;
-  max_spice?: number;
-  exclude_allergens?: string[];
-  include_closed?: boolean;
-  sort_by?: "rating" | "price" | "eta";
-  limit?: number;
-}
 
 interface CatalogRow {
   dish_id: string;
@@ -74,7 +60,7 @@ const words = (text: string) =>
  * `filtered_out` counts what each rule removed, so the agent can explain an
  * empty result ("every Chinese dish here contains soy") instead of guessing.
  */
-export async function searchRestaurants(db: Db, user: User, filters: SearchFilters) {
+export async function searchRestaurants(db: Db, user: User, filters: SearchFilters): Promise<SearchResult> {
   const rows = await db.query<CatalogRow>(
     `SELECT d.id AS dish_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.price,
             d.prep_minutes, d.rating AS dish_rating,
@@ -84,6 +70,7 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
     [user.city],
   );
   const eater = {
+    name: user.name,
     diet: user.diet,
     allergens: [...user.allergens, ...normalizeAllergens(filters.exclude_allergens ?? [])],
   };
@@ -139,9 +126,11 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
 
   return {
     city: user.city,
+    budget: user.budget,
     restaurants: all.slice(0, filters.limit ?? 5).map((r) => ({
       ...r,
       matching_dishes: r.matching_dishes.slice(0, DISHES_PER_RESTAURANT),
+      total_matching_dishes: r.matching_dishes.length,
     })),
     total_restaurants: all.length,
     text_matches,
@@ -150,7 +139,12 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
 }
 
 /** The full menu. Dishes the user must not have are shown but marked, with the reason. */
-export async function getMenu(db: Db, user: User, restaurantId: string) {
+export async function getMenu(
+  db: Db,
+  user: User,
+  restaurantId: string,
+  excludeAllergens: string[] = [],
+): Promise<MenuResult> {
   const [restaurant] = await db.query<{
     id: string; name: string; city: string; cuisine: string; rating: number;
     open_hours: string; is_open: boolean; lat: number; lng: number;
@@ -165,6 +159,7 @@ export async function getMenu(db: Db, user: User, restaurantId: string) {
     [restaurantId],
   );
   const travel = travelMinutes(restaurant, user);
+  const eater = { ...user, allergens: [...user.allergens, ...normalizeAllergens(excludeAllergens)] };
   return {
     restaurant_id: restaurant.id,
     name: restaurant.name,
@@ -174,9 +169,24 @@ export async function getMenu(db: Db, user: User, restaurantId: string) {
     open_hours: restaurant.open_hours,
     is_open: restaurant.is_open,
     delivers_to_user: restaurant.city === user.city,
+    budget: user.budget,
     dishes: rows.map((row) => {
-      const blocked_reasons = dishViolations(row, user).map((v) => v.message);
+      const blocked_reasons = dishViolations(row, eater).map((v) => v.message);
       return { ...toDish(row, travel), allowed_for_user: blocked_reasons.length === 0, blocked_reasons };
     }),
   };
+}
+
+/**
+ * Finds restaurants where everyone at a shared table can eat something, best for
+ * the person with the fewest choices first. The food goes to the host, so the host's
+ * city and address decide what is near.
+ */
+export async function searchForTable(
+  _db: Db,
+  _host: User,
+  _eaters: User[],
+  _filters: TableSearchFilters,
+): Promise<TableSearchResult> {
+  throw new Error("searchForTable is not built yet");
 }

@@ -3,6 +3,7 @@ import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
 import { canCancel, simulationSpeed, statusAt, timeline, type OrderClock } from "../domain/lifecycle";
 import { reconfirmReasons } from "../domain/rules";
+import type { OrderPreview, OrderView, PlaceResult } from "../mcp/schemas";
 import { checkedCart, viewCart } from "./cart";
 import { lockUser, type User } from "./users";
 
@@ -31,7 +32,7 @@ async function createConfirmation(tx: Db, userId: string, print: string, acknowl
   return { confirmation_id: row!.id, expires_at: row!.expires_at.toISOString() };
 }
 
-export async function previewOrder(db: Db, userId: string) {
+export async function previewOrder(db: Db, userId: string): Promise<OrderPreview> {
   return db.tx(async (tx) => {
     const user = await lockUser(tx, userId);
     const cart = await checkedCart(tx, user);
@@ -48,7 +49,7 @@ export async function previewOrder(db: Db, userId: string) {
  * Above Rs 2,000 or over budget, the first call places nothing. It returns a
  * new id, and only that id places the order, so the user is asked twice.
  */
-export async function placeOrder(db: Db, userId: string, confirmationId: string) {
+export async function placeOrder(db: Db, userId: string, confirmationId: string): Promise<PlaceResult> {
   return db.tx(async (tx) => {
     const user = await lockUser(tx, userId);
     const [confirmation] = await tx.query<{
@@ -73,7 +74,14 @@ export async function placeOrder(db: Db, userId: string, confirmationId: string)
     const reasons = reconfirmReasons(cart.total, user.budget);
     if (reasons.length > 0 && !confirmation.acknowledged) {
       const next = await createConfirmation(tx, user.id, print, true);
-      return { status: "RECONFIRMATION_REQUIRED" as const, reasons, total: cart.total, budget: user.budget, ...next };
+      return {
+        status: "RECONFIRMATION_REQUIRED",
+        message: "Nothing was ordered yet. Tell the user why, ask again, and after a yes call place_order with this new confirmation_id.",
+        reasons,
+        total: cart.total,
+        budget: user.budget,
+        ...next,
+      };
     }
 
     await tx.query(`UPDATE confirmations SET used_at = now() WHERE id = $1`, [confirmationId]);
@@ -86,14 +94,16 @@ export async function placeOrder(db: Db, userId: string, confirmationId: string)
         cart.prep_minutes, cart.travel_minutes, new Date(),
       ],
     );
+    // Copied from the rows that were just checked, so the items always add up to the total.
     await tx.query(
-      `INSERT INTO order_items (order_id, dish_id, name, price, quantity)
-       SELECT $1, d.id, d.name, d.price, c.quantity
-       FROM cart_items c JOIN dishes d ON d.id = c.dish_id WHERE c.user_id = $2`,
-      [orderId, user.id],
+      `INSERT INTO order_items (order_id, eater_id, eater_name, dish_id, shared, name, price, quantity)
+       SELECT $1, $2, $3, i.dish_id, false, i.name, i.price, i.quantity
+       FROM jsonb_to_recordset($4::jsonb) AS i (dish_id text, name text, price integer, quantity integer)`,
+      [orderId, user.id, user.name, JSON.stringify(cart.rows)],
     );
     await tx.query(`DELETE FROM cart_items WHERE user_id = $1`, [user.id]);
-    return { status: "PLACED" as const, order: await trackOrder(tx, user.id, orderId) };
+    const order = await trackOrder(tx, user.id, orderId);
+    return { status: "PLACED", message: `Order placed at ${order.restaurant.name}.`, order };
   });
 }
 
@@ -114,13 +124,15 @@ function describe(order: OrderRow, now: Date) {
   const speed = simulationSpeed();
   const steps = timeline(order, speed);
   const status = statusAt(order, now, speed);
+  const realMinutesLeft = (steps.at(-1)!.at.getTime() - now.getTime()) / 60_000;
   return {
     order_id: order.id,
     status,
     restaurant: { restaurant_id: order.restaurant_id, name: order.restaurant_name },
     total: order.total,
     address: order.address,
-    eta_minutes: order.prep_minutes + order.travel_minutes,
+    placed_at: order.placed_at.toISOString(),
+    eta_minutes: order.cancelled_at ? null : Math.max(0, Math.ceil(realMinutesLeft * speed)),
     can_cancel: canCancel(status),
     // A cancelled order never reaches its later steps, so they are left out.
     timeline: steps
@@ -129,7 +141,7 @@ function describe(order: OrderRow, now: Date) {
   };
 }
 
-export async function trackOrder(db: Db, userId: string, orderId: string, now = new Date()) {
+export async function trackOrder(db: Db, userId: string, orderId: string, now = new Date()): Promise<OrderView> {
   const [order] = await db.query<OrderRow>(`${ORDER_SELECT} WHERE o.id = $1 AND o.user_id = $2`, [orderId, userId]);
   if (!order) throw new AppError("NOT_FOUND", `No order with id ${orderId}.`);
   const items = await db.query<{ dish_id: string; name: string; price: number; quantity: number }>(
@@ -148,7 +160,7 @@ export async function listOrders(db: Db, userId: string) {
   return orders.map((order) => describe(order, now));
 }
 
-export async function cancelOrder(db: Db, userId: string, orderId: string, now = new Date()) {
+export async function cancelOrder(db: Db, userId: string, orderId: string, now = new Date()): Promise<OrderView> {
   return db.tx(async (tx) => {
     await lockUser(tx, userId);
     const { status, can_cancel } = await trackOrder(tx, userId, orderId, now);

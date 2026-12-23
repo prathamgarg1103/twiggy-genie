@@ -24,8 +24,9 @@ export function simulationSpeed(): number {
   return speed;
 }
 
+/** Delivery lands exactly prep + travel after the order, the same estimate the user was shown. */
 export function timeline(order: OrderClock, speed: number): { status: Stage; at: Date }[] {
-  const ready = PREPARE_AFTER + order.prep_minutes;
+  const ready = Math.max(PREPARE_AFTER, order.prep_minutes);
   const offsets = [0, ACCEPT_AFTER, PREPARE_AFTER, ready, ready + order.travel_minutes];
   return STAGES.map((status, i) => ({
     status,

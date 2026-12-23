@@ -3,11 +3,15 @@ import { describe, expect, it } from "vitest";
 import { tagFish } from "../src/db/seed";
 import { CITIES, distanceKm, MAX_DELIVERY_KM, travelMinutes, type City } from "../src/domain/geo";
 import { canCancel, statusAt, timeline } from "../src/domain/lifecycle";
-import { dietAllows, dishViolations, normalizeAllergens, reconfirmReasons, type DishFacts } from "../src/domain/rules";
+import {
+  DIETS, dietAllows, dishViolations, normalizeAllergens, reconfirmReasons, sharedRules, type Allergen, type Diet,
+  type DishFacts, type Eater,
+} from "../src/domain/rules";
 
 const dish = (over: Partial<DishFacts>): DishFacts => ({
   name: "Test dish", veg_type: "veg", jain_friendly: false, allergens: [], ...over,
 });
+const eater = (diet: Diet, allergens: Allergen[] = []): Eater => ({ name: "Asha", diet, allergens });
 
 describe("diet", () => {
   it.each([
@@ -22,7 +26,7 @@ describe("diet", () => {
 
 describe("allergens", () => {
   it("reports both an allergen and a diet conflict", () => {
-    const codes = dishViolations(dish({ veg_type: "egg", allergens: ["egg"] }), { diet: "veg", allergens: ["egg"] });
+    const codes = dishViolations(dish({ veg_type: "egg", allergens: ["egg"] }), eater("veg", ["egg"]));
     expect(codes.map((v) => v.code)).toEqual(["ALLERGEN_CONFLICT", "DIET_CONFLICT"]);
   });
   it("understands everyday words", () => {
@@ -65,17 +69,36 @@ describe("travel time", () => {
   });
 });
 
+describe("sharedRules", () => {
+  it("allows exactly the dishes that every single eater may have", () => {
+    const people = DIETS.flatMap((diet) => [eater(diet), eater(diet, ["peanut"]), eater(diet, ["dairy", "egg"])]);
+    const dishes: DishFacts[] = (["veg", "egg", "nonveg"] as const).flatMap((veg_type) =>
+      [true, false].flatMap((jain_friendly) =>
+        ([[], ["peanut"], ["dairy"], ["egg", "peanut"]] as Allergen[][]).map((allergens) => ({
+          name: "Dish", veg_type, jain_friendly, allergens,
+        })),
+      ),
+    );
+    for (const a of people)
+      for (const b of people)
+        for (const dish of dishes) {
+          const everyoneMay = [a, b].every((person) => dishViolations(dish, person).length === 0);
+          expect(dishViolations(dish, sharedRules([a, b])).length === 0).toBe(everyoneMay);
+        }
+  });
+});
+
 describe("order lifecycle", () => {
   const placed_at = new Date("2026-12-24T12:00:00Z");
   const order = { placed_at, cancelled_at: null, prep_minutes: 20, travel_minutes: 10 };
   const after = (minutes: number) => statusAt(order, new Date(placed_at.getTime() + minutes * 60_000), 1);
   it("moves through every stage in order", () => {
-    expect([0, 1, 2, 21.9, 22, 31.9, 32].map(after)).toEqual([
+    expect([0, 1, 2, 19.9, 20, 29.9, 30].map(after)).toEqual([
       "PLACED", "ACCEPTED", "PREPARING", "PREPARING", "OUT_FOR_DELIVERY", "OUT_FOR_DELIVERY", "DELIVERED",
     ]);
   });
   it("runs faster at a higher simulation speed", () => {
-    expect(timeline(order, 10).at(-1)!.at.getTime() - placed_at.getTime()).toBe(3.2 * 60_000);
+    expect(timeline(order, 10).at(-1)!.at.getTime() - placed_at.getTime()).toBe(3 * 60_000);
   });
   it("can be cancelled only before it leaves the restaurant", () => {
     expect(canCancel("PREPARING")).toBe(true);
