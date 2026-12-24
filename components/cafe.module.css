@@ -1,0 +1,135 @@
+.cafe {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.wall {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 60px;
+  padding: 6px 20px;
+  background: var(--wall);
+  color: #fff;
+  border-bottom: 5px solid var(--wall-deep);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 28px;
+  white-space: nowrap;
+}
+.rules {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.rules ul {
+  flex-wrap: nowrap;
+}
+.actions {
+  display: flex;
+  gap: 4px;
+}
+.actions button {
+  min-height: 44px;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actions button:hover {
+  background: var(--wall-deep);
+}
+.sides {
+  display: none;
+}
+.offline {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  margin-top: 5px;
+  padding: 6px 14px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--stamp);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.floor {
+  display: grid;
+  grid-template-columns: minmax(400px, 42fr) 58fr;
+  min-height: 0;
+}
+.chat,
+.table {
+  min-height: 0;
+  overflow: hidden;
+}
+.table {
+  box-shadow: inset 6px 0 10px -6px rgb(40 10 5 / 0.45);
+}
+
+@media (max-width: 1099px) {
+  .rules span {
+    display: none;
+  }
+}
+
+/* On a phone the chat and the table take turns. */
+@media (max-width: 859px) {
+  .wall {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 4px 12px 8px;
+  }
+  .brand {
+    flex: 1;
+    font-size: 23px;
+  }
+  .rules,
+  .connect {
+    display: none;
+  }
+  .sides {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius);
+    background: var(--wall-deep);
+  }
+  .sides button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    font-weight: 650;
+  }
+  .sides button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--ink);
+  }
+  .floor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cafe[data-side="chat"] .table,
+  .cafe[data-side="table"] .chat {
+    display: none;
+  }
+}
