@@ -200,9 +200,16 @@ describe("search for a shared table", () => {
     expect(restaurants[0]!.options[0]!.examples[0]!.name).toMatch(/Masala Dosa/);
   });
   it("leaves out and counts places where one person can eat nothing", async () => {
-    const [host, guest] = [await makeUser(db), await makeUser(db, { allergens: ["soy"] })];
+    const [host, guest] = [await makeUser(db), { ...(await makeUser(db, { allergens: ["soy"] })), name: "Meher" }];
     const result = await searchForTable(db, host, [host, guest], { cuisine: "Chinese" });
-    expect(result).toEqual({ restaurants: [], left_out: 3 });
+    expect(result).toMatchObject({ restaurants: [], left_out: 3 });
+    expect(result.note).toMatch(/^3 restaurants match, but at each of them somebody could eat nothing: Meher\./);
+  });
+  it("says so when no open place in the city has it", async () => {
+    const host = await makeUser(db, { city: "Pune" });
+    const result = await searchForTable(db, host, [host], { query: "biryani" });
+    expect(result).toMatchObject({ restaurants: [], left_out: 0 });
+    expect(result.note).toMatch(/^No open restaurant in Pune matches\. Cuisines here: Chinese, /);
   });
 });
 

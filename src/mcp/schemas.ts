@@ -23,7 +23,11 @@ const max_price = z.number().positive().optional().describe("Highest price in ru
 const limit = z.number().int().min(1).max(20).optional().describe("How many restaurants to return. Default 5.");
 
 export const searchInput = {
-  query: z.string().max(100).optional().describe("Words from a dish or restaurant name, e.g. 'paneer biryani'."),
+  query: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Words from the name of a dish or restaurant, e.g. 'paneer biryani'. Taste, price and speed have their own filters."),
   cuisine,
   veg_only: z.boolean().optional().describe("Only vegetarian dishes. The user's own diet is always applied anyway."),
   max_price,
@@ -267,6 +271,7 @@ export const tableSearchOutput = {
     )
     .describe("Only places where everyone can eat something, best for the person with the least choice first."),
   left_out: z.number().describe("Matching restaurants removed because at least one person could eat nothing there."),
+  note: z.string().optional().describe("Only when nothing was found: why."),
 };
 
 type Of<S extends z.ZodRawShape> = z.output<z.ZodObject<S>>;

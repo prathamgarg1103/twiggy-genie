@@ -192,6 +192,9 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
   };
 }
 
+const list = (names: string[]) => [...new Set(names)].join(", ");
+const cuisinesHere = (rows: CatalogRow[]) => `Cuisines here: ${list(rows.map((row) => row.cuisine).sort())}.`;
+
 const isSafe = (row: CatalogRow, eater: Eater) => row.is_open && dishViolations(row, eater).length === 0;
 
 /** Nothing has this name. Says what sounds similar, so nobody has to search the city by trial and error. */
@@ -200,12 +203,11 @@ function noMatch(rows: CatalogRow[], user: User, eater: Eater, { query, cuisine 
   const similar = (name: string) => words(name).some((word) => wished.includes(word));
   const dishes = examples(rows.filter((row) => isSafe(row, eater) && similar(row.name)), wished);
   const restaurants = rows.filter((r) => similar(r.restaurant_name)).map((r) => `${r.restaurant_name} (${r.restaurant_id})`);
-  const list = (names: string[]) => [...new Set(names)].join(", ");
   return [
     `Nothing in ${user.city} matches "${[query, cuisine].filter(Boolean).join(", ")}".`,
     dishes.length > 0 && `Safe dishes with a similar name: ${list(dishes.map((d) => `${d.name} (${d.dish_id})`))}.`,
     restaurants.length > 0 && `Restaurants with a similar name: ${list(restaurants)}.`,
-    `Cuisines here: ${list(rows.map((row) => row.cuisine).sort())}.`,
+    cuisinesHere(rows),
     "The words are only compared with names, so leave out words like light or dinner.",
   ]
     .filter(Boolean)
@@ -303,13 +305,15 @@ export async function searchForTable(
 ): Promise<TableSearchResult> {
   const queryWords = searchWords(filters.query);
   const cuisineWords = searchWords(filters.cuisine);
+  const rows = await dishesInCity(db, host.city);
   const menus = new Map<string, CatalogRow[]>();
-  for (const row of await dishesInCity(db, host.city)) {
+  for (const row of rows) {
     if (!row.is_open || !fitsCuisine(row, cuisineWords)) continue;
     menus.set(row.restaurant_id, [...(menus.get(row.restaurant_id) ?? []), row]);
   }
 
   const restaurants: TableSearchResult["restaurants"] = [];
+  const hungry: string[] = [];
   let left_out = 0;
   for (const menu of menus.values()) {
     if (!menu.some((row) => textRank(row, queryWords) !== null)) continue;
@@ -318,6 +322,7 @@ export async function searchForTable(
     const choices = eaters.map((eater) => ({ name: eater.name, rows: safeFor(eater) }));
     const fewest_options = Math.min(...choices.map((c) => c.rows.length));
     if (fewest_options === 0) {
+      hungry.push(...choices.filter((c) => c.rows.length === 0).map((c) => c.name));
       left_out++;
       continue;
     }
@@ -339,5 +344,9 @@ export async function searchForTable(
     });
   }
   restaurants.sort((a, b) => b.fewest_options - a.fewest_options || b.rating - a.rating);
-  return { restaurants: restaurants.slice(0, filters.limit ?? 5), left_out };
+  const note =
+    left_out > 0
+      ? `${left_out} restaurants match, but at each of them somebody could eat nothing: ${list(hungry)}. Try other words, another cuisine or a higher price.`
+      : `No open restaurant in ${host.city} matches. ${cuisinesHere(rows)}`;
+  return { restaurants: restaurants.slice(0, filters.limit ?? 5), left_out, ...(restaurants.length === 0 && { note }) };
 }

@@ -96,6 +96,7 @@ function Readable({ part }: { part: ToolPart }) {
       );
     }
     case "tool-find_restaurants_for_table":
+      if (part.output.note) return <p>{part.output.note}</p>;
       return part.output.restaurants.map((place) => (
         <div key={place.restaurant_id}>
           <p className={css.place}>

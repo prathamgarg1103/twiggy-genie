@@ -32,6 +32,7 @@ function instructions(user: User, { host, members }: Party, role: Role): string 
     alone: ORDERING,
     host: `The user hosts a shared table, one order from one restaurant. Also sitting here: ${others}.
 Start with find_restaurants_for_table. Use for_guest to choose a dish for a guest, or "everyone" for a dish all of them share.
+Everyone pays for their own dishes and an equal part of the shared ones. Each share is compared with that person's own budget.
 ${ORDERING}`,
     guest: `The user is a guest at ${host.name}'s table. Also sitting here: ${others}.
 The user can choose, change and remove their own dishes. Only ${host.name} can switch the restaurant, order or cancel.`,
