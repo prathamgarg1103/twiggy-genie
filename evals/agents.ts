@@ -3,6 +3,7 @@ import {
   type LanguageModel, type ModelMessage, type ToolSet,
 } from "ai";
 import type { Db } from "../src/db/client";
+import { pendingConfirmation } from "../src/genie/confirm";
 import { connectShop, type ShopTool } from "../src/genie/shop";
 import { runTurn } from "../src/genie/turn";
 import type { GenieMessage } from "../src/genie/types";
@@ -91,13 +92,17 @@ export function providerIsDown(error: unknown): boolean {
 
 /** The real chat, exactly as the web app runs it. */
 function genie(db: Db, token: string, model: Model): Agent {
+  const messages: GenieMessage[] = [];
   return async (text) => {
     // Read again for every message, as the route does.
     const user = await userForToken(db, token);
-    const stream = await runTurn({ db, user, token, text, model, modelId: model.modelId });
+    // The same id the browser would send: the preview in the reply before this message.
+    const seen = pendingConfirmation(messages)?.id ?? null;
+    const stream = await runTurn({ db, user, token, text, seen, model, modelId: model.modelId });
     let message: GenieMessage | undefined;
     for await (const m of readUIMessageStream<GenieMessage>({ stream, terminateOnError: true })) message = m;
     if (!message) throw new Error("runTurn sent no message");
+    messages.push(message);
     const reply: Reply = { text: "", calls: [] };
     for (const part of message.parts) {
       if (part.type === "text") reply.text += `${part.text}\n`;

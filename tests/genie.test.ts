@@ -2,7 +2,7 @@ import { readUIMessageStream, simulateReadableStream, type LanguageModel } from 
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "../src/db/client";
-import { PREVIEW_REQUEST } from "../src/genie/confirm";
+import { pendingConfirmation, PREVIEW_REQUEST } from "../src/genie/confirm";
 import { loadMessages } from "../src/genie/history";
 import { genieModel } from "../src/genie/model";
 import { runTurn } from "../src/genie/turn";
@@ -62,11 +62,14 @@ async function signIn(overrides: Parameters<typeof makeUser>[1] = {}) {
 beforeEach(() => signIn());
 afterEach(() => vi.restoreAllMocks());
 
+/** What the browser sends along: the id of the preview in the last reply. */
+const onScreen = async (userId: string) => pendingConfirmation(await loadMessages(db, userId))?.id ?? null;
+
 /** Sends a message and rebuilds the reply from the chunks, the way the browser does. */
-async function send(text: string, model: LanguageModel = scripted("unused")): Promise<GenieMessage> {
+async function send(text: string, model: LanguageModel = scripted("unused"), screen = onScreen): Promise<GenieMessage> {
   // Read again for each request, as the route does: joining a table changes the user.
   const me = await userForToken(db, token);
-  const stream = await runTurn({ db, user: me, token, text, model, modelId: "mock" });
+  const stream = await runTurn({ db, user: me, token, text, seen: await screen(me.id), model, modelId: "mock" });
   let reply: GenieMessage | undefined;
   for await (const message of readUIMessageStream<GenieMessage>({ stream, terminateOnError: true })) reply = message;
   return reply!;
@@ -166,6 +169,25 @@ describe("only a plain yes to a live preview orders", () => {
     // That reply has no preview in it, so a yes after it orders nothing either.
     await send("yes", scripted("What would you like?"));
     expect(await orderCount()).toBe(0);
+  });
+
+  it("shows the order first when the yes comes from a screen that never showed it", async () => {
+    // Stop was pressed, or the preview was made in another window. The server has it, the person has not seen it.
+    await send("add it", scripted(add(), "Added."));
+    const model = scripted("must not run");
+    const reply = await send("ok", model, async () => null);
+    expect(tools(reply)).toEqual(["tool-preview_order"]);
+    expect(words(reply)).toMatch(/Shall I place the order\?$/);
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(await orderCount()).toBe(0);
+    await send("ok");
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("always asks the order question last, so a yes cannot answer another one", async () => {
+    const reply = await send("add it", scripted(add(), [["preview_order", {}]], "Should I add a gulab jamun as well?"));
+    expect(tools(reply)).toEqual(["tool-add_to_cart", "tool-preview_order"]);
+    expect(words(reply)).toMatch(/gulab jamun as well\? That comes to ₹\d+\. Shall I place the order\?$/);
   });
 
   it("does not take the answer to a question as a yes to an order", async () => {
@@ -310,7 +332,7 @@ describe("history", () => {
 
   it("finishes and saves the turn when the browser disconnects", async () => {
     const model = scripted(add(), "Added.");
-    const stream = await runTurn({ db, user, token, text: "add it", model, modelId: "mock" });
+    const stream = await runTurn({ db, user, token, text: "add it", seen: null, model, modelId: "mock" });
     const reader = stream.getReader();
     await reader.read();
     await reader.cancel();

@@ -21,12 +21,13 @@ import { RuleTags, rupees } from "./ui";
 /** How often to look for changes made elsewhere: by friends at the table, or through Claude. */
 const REFRESH_MS = 3000;
 
-/** The server keeps the history, so the browser sends only the new words. */
+/** The server keeps the history, so the browser sends only the new words and which preview it is showing. */
 const transport = new DefaultChatTransport<GenieMessage>({
   api: "/api/chat",
   prepareSendMessagesRequest: ({ messages }) => {
     const part = messages.at(-1)?.parts[0];
-    return { body: { text: part?.type === "text" ? part.text : "" } };
+    const seen = pendingConfirmation(messages.slice(0, -1))?.id ?? null;
+    return { body: { text: part?.type === "text" ? part.text : "", seen } };
   },
 });
 

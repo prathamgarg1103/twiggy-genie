@@ -6,7 +6,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import type { Db } from "../db/client";
-import type { CartView, PlaceResult } from "../mcp/schemas";
+import type { CartView, OrderPreview, PlaceResult } from "../mcp/schemas";
 import type { User } from "../services/users";
 import { isYes, pendingConfirmation, PREVIEW_REQUEST } from "./confirm";
 import { loadMessages, recentMessages, saveMessages } from "./history";
@@ -23,6 +23,8 @@ export interface TurnInput {
   token: string;
   /** What the user typed or said. */
   text: string;
+  /** The confirmation id of the preview on the user's screen, or null. A yes can only mean that one. */
+  seen: string | null;
   model: LanguageModel;
   /** Recorded in the stats, e.g. "gemini-helium". */
   modelId: string;
@@ -43,7 +45,7 @@ const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
 /** Runs one turn of the conversation and saves it. The stream is what the browser receives. */
 export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIMessageChunk<GenieMessage>>> {
-  const { db, user, token, text, model } = input;
+  const { db, user, token, text, seen, model } = input;
   const started = Date.now();
   const stats: TurnStats = { model: null, ms: 0, model_calls: 0, input_tokens: 0, output_tokens: 0 };
   const history = await loadMessages(db, user.id);
@@ -54,9 +56,11 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
   // Who answers is decided here, in code. Only the last case involves a model.
   const pending = pendingConfirmation(history);
   let answer: (writer: Writer) => Promise<void>;
-  if (pending && isYes(text) && shop.has("place_order")) {
+  const yes = pending !== null && isYes(text) && shop.has("place_order");
+  if (yes && pending.id === seen) {
     answer = (writer) => placeOrder(writer, shop, phrases, pending.id, user.table_id !== null);
-  } else if (text === PREVIEW_REQUEST && shop.has("preview_order")) {
+  } else if (yes || (text === PREVIEW_REQUEST && shop.has("preview_order"))) {
+    // A yes without the preview on the screen: the reply was stopped, or made in another window. So show it first.
     answer = (writer) => showPreview(writer, shop, phrases);
   } else {
     requireKey(model);
@@ -155,6 +159,8 @@ async function askModel(
 ): Promise<void> {
   /** The cart after a change that no preview has shown yet. */
   let unseen: CartView | null = null;
+  /** The total of a preview the model made itself, as long as it is the latest word on the cart. */
+  let previewed: number | null = null;
   let asked = false;
 
   const tools: ToolSet = {};
@@ -167,8 +173,14 @@ async function askModel(
       execute: async (args) => {
         const output = await shop.call(name as ShopTool, args);
         if (!isRefusal(output)) {
-          if (name === "add_to_cart" || name === "update_cart_item") unseen = output as CartView;
-          if (name === "preview_order") unseen = null;
+          if (name === "add_to_cart" || name === "update_cart_item") {
+            unseen = output as CartView;
+            previewed = null;
+          }
+          if (name === "preview_order") {
+            unseen = null;
+            previewed = (output as OrderPreview).cart.total;
+          }
         }
         return output;
       },
@@ -228,15 +240,18 @@ async function askModel(
 
   if (asked) return;
   const changed = unseen as CartView | null;
+  const total = previewed as number | null;
   const previewNext = changed !== null && changed.items.length > 0 && shop.has("preview_order");
   if (failed) {
     say(writer, phrases.modelDown);
   } else if (last.finishReason === "tool-calls") {
     say(writer, `${phrases.unfinished} ${await cartLine(shop, phrases)}`);
-  } else if (last.text.trim() === "" && !previewNext) {
+  } else if (last.text.trim() === "" && !previewNext && total === null) {
     say(writer, changed ? await cartLine(shop, phrases) : `${phrases.unfinished} ${await cartLine(shop, phrases)}`);
   }
+  // Said by code, so this is always the last question of the reply, and a yes always answers it.
   if (previewNext) await showPreview(writer, shop, phrases);
+  else if (total !== null) say(writer, phrases.ask(rupees(total)));
 }
 
 async function cartLine(shop: Shop, phrases: Phrases): Promise<string> {
