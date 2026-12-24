@@ -1,0 +1,316 @@
+import { readUIMessageStream, simulateReadableStream, type LanguageModel } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "../src/db/client";
+import { PREVIEW_REQUEST } from "../src/genie/confirm";
+import { loadMessages } from "../src/genie/history";
+import { genieModel } from "../src/genie/model";
+import { runTurn } from "../src/genie/turn";
+import type { GenieMessage, ToolName } from "../src/genie/types";
+import { addToCart, viewCart } from "../src/services/cart";
+import { joinAsGuest, openTable } from "../src/services/table";
+import { issueToken, userForToken, type User } from "../src/services/users";
+import { findDish, freshDb, makeUser } from "./helpers";
+
+/** One model reply: words, or tool calls, or a failure after some words. */
+type Step = string | [ToolName, object][] | { failAfter: string };
+
+const usage = {
+  inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 10, text: 10, reasoning: 0 },
+};
+
+/** A model that follows a script. After the last step it repeats that step. */
+function scripted(...steps: Step[]) {
+  let turn = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => {
+      const step = steps[Math.min(turn++, steps.length - 1)]!;
+      const words = typeof step === "string" ? step : "failAfter" in step ? step.failAfter : "";
+      const calls = Array.isArray(step) ? step : [];
+      const chunks: unknown[] = [{ type: "stream-start", warnings: [] }];
+      if (words) chunks.push({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: words });
+      if (typeof step === "object" && "failAfter" in step) {
+        chunks.push({ type: "error", error: new Error("quota exceeded: secret detail") });
+      } else {
+        if (words) chunks.push({ type: "text-end", id: "t" });
+        calls.forEach(([toolName, input], i) =>
+          chunks.push({ type: "tool-call", toolCallId: `c${turn}-${i}`, toolName, input: JSON.stringify(input) }),
+        );
+        const unified = calls.length > 0 ? "tool-calls" : "stop";
+        chunks.push({ type: "finish", finishReason: { unified, raw: undefined }, usage });
+      }
+      return { stream: simulateReadableStream({ chunks: chunks as never[] }) };
+    },
+  });
+}
+
+let db: Db;
+let user: User;
+let token: string;
+let dish: Awaited<ReturnType<typeof findDish>>;
+
+beforeAll(async () => {
+  db = await freshDb();
+  dish = await findDish(db, "r.city = 'Bengaluru' AND r.is_open AND d.veg_type = 'veg' AND d.price BETWEEN 150 AND 300");
+});
+
+async function signIn(overrides: Parameters<typeof makeUser>[1] = {}) {
+  user = await makeUser(db, overrides);
+  token = await issueToken(db, user.id, "session");
+}
+beforeEach(() => signIn());
+afterEach(() => vi.restoreAllMocks());
+
+/** Sends a message and rebuilds the reply from the chunks, the way the browser does. */
+async function send(text: string, model: LanguageModel = scripted("unused")): Promise<GenieMessage> {
+  // Read again for each request, as the route does: joining a table changes the user.
+  const me = await userForToken(db, token);
+  const stream = await runTurn({ db, user: me, token, text, model, modelId: "mock" });
+  let reply: GenieMessage | undefined;
+  for await (const message of readUIMessageStream<GenieMessage>({ stream, terminateOnError: true })) reply = message;
+  return reply!;
+}
+
+const tools = (reply: GenieMessage) => reply.parts.map((p) => p.type).filter((type) => type.startsWith("tool-"));
+const words = (reply: GenieMessage) => reply.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
+const output = (reply: GenieMessage, type: string) => {
+  const part = reply.parts.findLast((p) => p.type === type);
+  return part && "output" in part ? (part.output as Record<string, any>) : undefined;
+};
+const orderCount = async () =>
+  (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM orders WHERE user_id = $1`, [user.id]))[0]!.n;
+const add = (quantity = 1): Step => [["add_to_cart", { dish_id: dish.id, quantity }]];
+
+describe("ordering", () => {
+  it("goes from a search to a placed order in three turns", async () => {
+    const model = scripted([["search_restaurants", { max_price: 300 }]], "I found a few places.");
+    const search = await send("something veg under 300", model);
+    expect(tools(search)).toEqual(["tool-search_restaurants"]);
+    expect(output(search, "tool-search_restaurants")!.restaurants.length).toBeGreaterThan(0);
+    expect(search.metadata).toMatchObject({ model: "mock", model_calls: 2, input_tokens: 200, output_tokens: 20 });
+
+    const second = scripted(add(), "Added, it is mild.");
+    const added = await send("add the second one", second);
+    expect(tools(added)).toEqual(["tool-add_to_cart", "tool-preview_order"]);
+    expect(words(added)).toContain("Shall I place the order?");
+    // The dish ids of the last search are still there for "the second one".
+    expect(JSON.stringify(second.doStreamCalls[0]!.prompt)).toContain("matching_dishes");
+
+    const unused = scripted("must not run");
+    const placed = await send("yes", unused);
+    expect(unused.doStreamCalls).toHaveLength(0);
+    expect(output(placed, "tool-place_order")).toMatchObject({ status: "PLACED" });
+    expect(placed.metadata).toMatchObject({ model: null, model_calls: 0 });
+    expect(await orderCount()).toBe(1);
+
+    // A second yes has nothing left to agree to, so it goes to the model.
+    expect(words(await send("yes", scripted("Anything else?")))).toBe("Anything else?");
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("previews without the model when the review button is pressed", async () => {
+    await addToCart(db, user.id, { dish_id: dish.id, quantity: 1, replace_cart: false });
+    const model = scripted("must not run");
+    expect(tools(await send(PREVIEW_REQUEST, model))).toEqual(["tool-preview_order"]);
+    expect(model.doStreamCalls).toHaveLength(0);
+  });
+
+  it("previews once, not twice, when the model has already done it", async () => {
+    const reply = await send("add it", scripted(add(), [["preview_order", {}]], "Shall I?"));
+    expect(tools(reply)).toEqual(["tool-add_to_cart", "tool-preview_order"]);
+  });
+
+  it("previews again when the model changed the cart after its own preview", async () => {
+    const reply = await send("add it", scripted(add(), [["preview_order", {}]], add(), "Two now."));
+    expect(tools(reply).filter((type) => type === "tool-preview_order")).toHaveLength(2);
+    expect(output(reply, "tool-preview_order")!.cart.items[0].quantity).toBe(2);
+  });
+
+  it("does not preview a cart that was just emptied", async () => {
+    await send("add it", scripted(add(), "Added."));
+    const reply = await send("remove it", scripted([["update_cart_item", { dish_id: dish.id, quantity: 0 }]], "Removed."));
+    expect(tools(reply)).toEqual(["tool-update_cart_item"]);
+    expect(words(reply)).toBe("Removed.");
+  });
+});
+
+describe("only a plain yes to a live preview orders", () => {
+  it("never shows place_order to the model", async () => {
+    const model = scripted("Hello.");
+    await send("hello", model);
+    const names = model.doStreamCalls[0]!.tools!.map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["search_restaurants", "add_to_cart", "preview_order", "ask_user"]));
+    expect(names).not.toContain("place_order");
+  });
+
+  it("places nothing for a model that calls place_order anyway or claims it ordered", async () => {
+    const first = await send("order it now", scripted(add(), "Added."));
+    const { confirmation_id } = output(first, "tool-preview_order")!;
+    await send("so?", scripted([["place_order", { confirmation_id }]], "Your order is placed."));
+    expect(await orderCount()).toBe(0);
+    // That reply has no preview in it, so a yes after it orders nothing either.
+    await send("yes", scripted("What would you like?"));
+    expect(await orderCount()).toBe(0);
+  });
+
+  it("does not take the answer to a question as a yes to an order", async () => {
+    const ask: Step = [["ask_user", { question: "Something sweet too?", options: ["Yes", "No"] }]];
+    const reply = await send("add it", scripted(add(), [["preview_order", {}]], ask));
+    expect(reply.parts.at(-1)!.type).toBe("tool-ask_user");
+    const next = scripted("Here is what I assumed.");
+    await send("yes", next);
+    expect(await orderCount()).toBe(0);
+    // And it may not ask twice in a row.
+    expect(next.doStreamCalls[0]!.tools!.map((t) => t.name)).not.toContain("ask_user");
+  });
+
+  it("orders once when yes is tapped twice", async () => {
+    await send("add it", scripted(add(), "Added."));
+    await Promise.all([send("yes"), send("yes")]);
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("needs a second yes above 2,000 rupees", async () => {
+    await send("a lot of it", scripted(add(Math.ceil(2100 / dish.price)), "Added."));
+    const first = await send("yes");
+    expect(output(first, "tool-place_order")).toMatchObject({ status: "RECONFIRMATION_REQUIRED" });
+    expect(words(first)).toContain("above ₹2,000");
+    expect(await orderCount()).toBe(0);
+    expect(output(await send("haan ji"), "tool-place_order")).toMatchObject({ status: "PLACED" });
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("names the budget when it asks again", async () => {
+    await signIn({ budget: 100 });
+    await send("add it", scripted(add(), "Added."));
+    expect(words(await send("yes"))).toContain("Your usual budget is ₹100");
+    expect(await orderCount()).toBe(0);
+  });
+
+  it("shows a new preview when the cart changed after the last one", async () => {
+    await send("add it", scripted(add(), "Added."));
+    await addToCart(db, user.id, { dish_id: dish.id, quantity: 1, replace_cart: false });
+    const reply = await send("yes");
+    expect(tools(reply)).toEqual(["tool-place_order", "tool-preview_order"]);
+    expect(output(reply, "tool-place_order")!.error.code).toBe("CART_CHANGED");
+    expect(await orderCount()).toBe(0);
+    await send("yes");
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("shows a new preview when the last one expired", async () => {
+    await send("add it", scripted(add(), "Added."));
+    await db.query(`UPDATE confirmations SET expires_at = now() - interval '1 minute' WHERE user_id = $1`, [user.id]);
+    const reply = await send("yes");
+    expect(output(reply, "tool-place_order")!.error.code).toBe("CONFIRMATION_EXPIRED");
+    expect(tools(reply).at(-1)).toBe("tool-preview_order");
+  });
+});
+
+describe("at a shared table", () => {
+  it("lets a guest add a dish but leaves the order to the host", async () => {
+    const { code } = await openTable(db, user.id);
+    user = await joinAsGuest(db, code, { name: "Meher", diet: "veg", allergens: [], budget: null });
+    token = await issueToken(db, user.id, "session");
+    const model = scripted(add(), "It is on the table.");
+    const reply = await send("add it", model);
+    expect(model.doStreamCalls[0]!.tools!.map((t) => t.name)).not.toContain("preview_order");
+    expect(tools(reply)).toEqual(["tool-add_to_cart"]);
+    await send("yes", scripted("The host orders."));
+    expect(await orderCount()).toBe(0);
+  });
+
+  it("asks again when a share is over budget, without naming the budget", async () => {
+    await signIn({ budget: 100 });
+    const { code } = await openTable(db, user.id);
+    await joinAsGuest(db, code, { name: "Meher", diet: "veg", allergens: [], budget: null });
+    await send("add it", scripted(add(), "Added."));
+    const reply = await send("yes");
+    expect(words(reply)).toContain("Someone's share is above their own budget.");
+    expect(words(reply)).not.toContain("₹100");
+  });
+});
+
+describe("when things go wrong", () => {
+  it("returns a dish that breaks the diet as a refusal", async () => {
+    await signIn({ diet: "veg" });
+    const meat = await findDish(db, "r.city = 'Bengaluru' AND r.is_open AND d.veg_type = 'nonveg'");
+    const reply = await send("add it", scripted([["add_to_cart", { dish_id: meat.id }]], "That is not veg."));
+    expect(output(reply, "tool-add_to_cart")!.error.code).toBe("DIET_CONFLICT");
+    expect(tools(reply)).toEqual(["tool-add_to_cart"]);
+  });
+
+  it("returns malformed tool input as a refusal too", async () => {
+    const reply = await send("add it", scripted([["add_to_cart", { dish_id: dish.id, quantity: -1 }]], "Sorry."));
+    expect(output(reply, "tool-add_to_cart")!.error.code).toBe("INVALID_INPUT");
+  });
+
+  it("stops after ten steps, says so, and still shows the order", async () => {
+    const model = scripted(add(), [["view_cart", {}]]);
+    const reply = await send("add it", model);
+    expect(model.doStreamCalls).toHaveLength(10);
+    expect(words(reply)).toMatch(/I could not finish that\. The cart has 1 × /);
+    expect(tools(reply).at(-1)).toBe("tool-preview_order");
+  });
+
+  it("never sends an empty reply", async () => {
+    expect(words(await send("hello", scripted("")))).toBe("I could not finish that. The cart is empty.");
+  });
+
+  it("says one honest sentence when the model fails, keeps the cart, and logs the cause", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const reply = await send("add it", scripted(add(), { failAfter: "Added a" }));
+    expect(words(reply)).toContain("Your cart is safe");
+    expect(JSON.stringify(reply)).not.toContain("secret detail");
+    expect(reply.parts.every((p) => p.type !== "text" || p.state === "done")).toBe(true);
+    expect(tools(reply)).toEqual(["tool-add_to_cart", "tool-preview_order"]);
+    expect(log.mock.calls.flat().join(" ")).toContain("secret detail");
+    await send("yes");
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("works without a key for a review and a yes, and says what is missing for the rest", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "");
+    const { model } = genieModel();
+    await addToCart(db, user.id, { dish_id: dish.id, quantity: 1, replace_cart: false });
+    await expect(send("hello", model)).rejects.toMatchObject({
+      code: "MODEL_UNAVAILABLE",
+      message: expect.stringContaining("GOOGLE_GENERATIVE_AI_API_KEY"),
+    });
+    await send(PREVIEW_REQUEST, model);
+    await send("yes", model);
+    expect(await orderCount()).toBe(1);
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("history", () => {
+  it("saves exactly what the browser saw", async () => {
+    const reply = await send("add it", scripted(add(), "Added."));
+    const saved = await loadMessages(db, user.id);
+    expect(saved.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(saved[1]).toEqual(JSON.parse(JSON.stringify(reply)));
+    expect(saved[1]!.parts.some((p) => p.type === "dynamic-tool")).toBe(false);
+  });
+
+  it("finishes and saves the turn when the browser disconnects", async () => {
+    const model = scripted(add(), "Added.");
+    const stream = await runTurn({ db, user, token, text: "add it", model, modelId: "mock" });
+    const reader = stream.getReader();
+    await reader.read();
+    await reader.cancel();
+    await vi.waitFor(async () => expect(await loadMessages(db, user.id)).toHaveLength(2), { timeout: 5000 });
+    expect((await viewCart(db, user)).items).toHaveLength(1);
+  });
+
+  it("gives the model old words but not old tool results", async () => {
+    await send("find something", scripted([["search_restaurants", {}]], "Found some."));
+    for (const text of ["one", "two"]) await send(text, scripted("Fine."));
+    const model = scripted("Fine.");
+    await send("three", model);
+    const prompt = JSON.stringify(model.doStreamCalls[0]!.prompt);
+    expect(prompt).toContain("Found some.");
+    expect(prompt).not.toContain("matching_dishes");
+  });
+});
