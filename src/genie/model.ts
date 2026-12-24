@@ -4,9 +4,15 @@ import { AppError } from "../domain/errors";
 
 const KEY = "GOOGLE_GENERATIVE_AI_API_KEY";
 
+/**
+ * A small model on purpose. On 24 December 2026 the larger ones mostly refused free requests ("high demand"),
+ * and this one answered within seconds. The rules are kept by code, so a smaller model costs charm, not safety.
+ */
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
 /** The provider reads its key from the environment when it is first called, not here. */
 export function genieModel(): { model: LanguageModel; modelId: string } {
-  const modelId = process.env.GENIE_MODEL || "gemini-helium";
+  const modelId = process.env.GENIE_MODEL || DEFAULT_MODEL;
   return { model: createGoogleGenerativeAI()(modelId), modelId };
 }
 

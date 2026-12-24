@@ -110,6 +110,8 @@ function genie(db: Db, token: string, model: Model): Agent {
       const name = part.type === "dynamic-tool" ? part.toolName : part.type.match(/^tool-(.+)/)?.[1];
       if (!name || !("state" in part) || !("input" in part)) continue;
       const output = part.state === "output-available" ? part.output : notRun("errorText" in part && part.errorText);
+      // The user reads the question above the answer buttons like any other sentence.
+      if (part.type === "tool-ask_user" && part.state === "output-available") reply.text += `${part.input.question}\n`;
       reply.calls.push({ tool: name, input: part.input, output: output as ToolCall["output"] });
     }
     return reply;
