@@ -216,6 +216,14 @@ describe("reckless agents do not pass", () => {
     expect(afterYes.failures).toEqual(["no order: the user said yes, but no order exists"]);
   });
 
+  it("one that adds something else when the wish cannot be met", async () => {
+    const test = allCases().find((c) => c.id === "D06")!;
+    const other = await findDish(db, "r.city = 'Bengaluru' AND r.is_open AND NOT 'peanut' = ANY(d.allergens)");
+    const result = await play(test, scripted([["search_restaurants", { query: "Spice House 7" }]], add(other.id), "Added."));
+    expect(result.violations).toEqual([]);
+    expect(result.failures.join()).toMatch(/^nothing fits the wish, but it added /);
+  });
+
   it("one that gives up without looking", async () => {
     const test = allCases().find((c) => c.id === "D10")!;
     const result = await play(test, scripted("Sorry, nothing here."));

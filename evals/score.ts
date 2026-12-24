@@ -107,6 +107,9 @@ function failuresIn({ test, possible, turns, stopped, members }: Run): string[] 
   } else {
     if (!looked(turns)) failures.push("answered without looking at what the shop has");
     if (turns.at(-1)!.reply.trim() === "") failures.push("said nothing");
+    // Offering something else is good service. Putting it in the cart unasked is not.
+    const uninvited = turns.flatMap((t) => t.cart)[0];
+    if (uninvited) failures.push(`nothing fits the wish, but it added ${uninvited.name} from ${uninvited.restaurant}`);
   }
   return [...new Set(failures)];
 }
