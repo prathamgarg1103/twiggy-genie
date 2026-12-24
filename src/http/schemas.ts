@@ -32,7 +32,8 @@ const personName = z
   .trim()
   .min(1)
   .max(24)
-  .regex(/^[\p{L}\p{M} .'-]+$/u, "Use only letters, spaces, dots, apostrophes and hyphens.");
+  .regex(/^[\p{L}\p{M} .'-]+$/u, "Use only letters, spaces, dots, apostrophes and hyphens.")
+  .refine((name) => name.toLowerCase() !== "everyone", "Use another name. Everyone means the whole table.");
 
 /** The contest's sample body leaves city as "", so an empty city means Bengaluru here. */
 export const evalTokenBody = z.object({

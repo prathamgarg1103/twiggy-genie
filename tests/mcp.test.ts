@@ -201,7 +201,7 @@ describe("tools for each role", () => {
     expect(cart.data.items).toMatchObject([{ dish_id, for: "Meher" }]);
 
     expect(await names(guest.client)).toEqual(
-      ["search_restaurants", "get_menu", "add_to_cart", "view_cart", "track_order", ...EVERYONE_GETS].sort(),
+      ["search_restaurants", "get_menu", "add_to_cart", "view_cart", "track_order", "cancel_order", ...EVERYONE_GETS].sort(),
     );
     expect(await inputs(guest.client, "add_to_cart")).not.toContain("replace_cart");
     for (const [tool, args] of [

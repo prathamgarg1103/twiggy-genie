@@ -5,10 +5,11 @@ import { GET as getEvents } from "../app/api/orders/[id]/events/route";
 import { GET as getMenuRoute } from "../app/api/restaurants/[id]/menu/route";
 import { GET as getTable } from "../app/api/table/route";
 import type { Db } from "../src/db/client";
-import { addToCart } from "../src/services/cart";
-import { placeOrder, previewOrder } from "../src/services/orders";
-import { joinAsGuest, openTable } from "../src/services/table";
-import { createGuest, issueToken, type User } from "../src/services/users";
+import { addToCart, viewCart } from "../src/services/cart";
+import { cancelOrder, placeOrder, previewOrder } from "../src/services/orders";
+import { joinAsGuest, openTable, removeGuest } from "../src/services/table";
+import { tableView } from "../src/services/table-view";
+import { createGuest, issueToken, userForToken, type User } from "../src/services/users";
 import { findDish, freshDb } from "./helpers";
 
 let db: Db;
@@ -56,6 +57,49 @@ describe("the web routes", () => {
     expect((await join(invite, {})).status).toBe(401);
     const kabir = await issueToken(db, (await person("Kabir")).id, "session");
     expect((await join(invite, {}, `twiggy_session=${kabir}`)).status).toBe(200);
+  });
+
+  it("lets the host free the seat of a friend who lost their login", async () => {
+    const asha = await person("Asha");
+    const { code: invite } = await openTable(db, asha.id);
+    const ashaNow = async () => userForToken(db, await issueToken(db, asha.id, "session"));
+    const meher = await joinAsGuest(db, invite, { ...guest, diet: "veg" });
+    const dish = await findDish(
+      db, "r.city = 'Bengaluru' AND r.is_open AND d.veg_type = 'veg' AND NOT 'peanut' = ANY(d.allergens)",
+    );
+    await addToCart(db, meher.id, { dish_id: dish.id, quantity: 1 });
+    await expect(removeGuest(db, meher.id, "Asha")).rejects.toEqual(code("FORBIDDEN"));
+    await expect(removeGuest(db, asha.id, "Asha")).rejects.toEqual(code("NOT_FOUND"));
+    expect((await viewCart(db, await ashaNow())).items).toHaveLength(1);
+    await removeGuest(db, asha.id, "meher");
+    expect((await viewCart(db, await ashaNow())).items).toEqual([]);
+    // The name and the chair are free again, and the guest never learned where the host lives.
+    const back = await joinAsGuest(db, invite, { ...guest, diet: "veg" });
+    expect(back.address).toBe("Guest address, Bengaluru");
+  });
+
+  it("keeps a running order on the table, whatever happens next", async () => {
+    const asha = await person("Asha");
+    const dish = await findDish(db, "r.city = 'Bengaluru' AND r.is_open");
+    const order = async () => {
+      await addToCart(db, asha.id, { dish_id: dish.id, quantity: 1 });
+      const placed = await placeOrder(db, asha.id, (await previewOrder(db, asha.id)).confirmation_id);
+      if (placed.status !== "PLACED") throw new Error("expected an order");
+      return placed.order.order_id;
+    };
+    const first = await order();
+    const second = await order();
+    await cancelOrder(db, asha.id, second);
+    await openTable(db, asha.id);
+    const view = await tableView(db, await userForToken(db, await issueToken(db, asha.id, "session")));
+    expect(view.order).toMatchObject({ order_id: first, status: "PLACED" });
+    expect(view.orders.map((o) => o.order_id).sort()).toEqual([first, second].sort());
+  });
+
+  it("answers strange input with a clear refusal, not with an internal error", async () => {
+    expect((await getInvite(new Request("http://localhost"), context("\0"))).status).toBe(400);
+    const { code: invite } = await openTable(db, (await person("Asha")).id);
+    expect((await join(invite, { ...guest, name: "Everyone" })).status).toBe(400);
   });
 
   it("treats a misspelt allergy filter as an error, like the MCP tools do", async () => {

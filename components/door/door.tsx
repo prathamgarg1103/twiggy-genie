@@ -89,7 +89,7 @@ export function Door({ onSeated }: { onSeated(): void }) {
   );
 }
 
-function LogIn({ onSeated }: { onSeated(): void }) {
+export function LogIn({ onSeated }: { onSeated(): void }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

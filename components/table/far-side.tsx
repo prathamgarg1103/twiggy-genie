@@ -8,13 +8,13 @@ import css from "./far-side.module.css";
 /** Six people fit around the table. The server enforces it, this only hides the chair. */
 const MAX_SEATS = 6;
 
-type FarSideProps = Pick<TableSideProps, "table" | "onInvite" | "onLeave"> & { children: ReactNode };
+type FarSideProps = Pick<TableSideProps, "table" | "onInvite" | "onLeave" | "onRemoveGuest"> & { children: ReactNode };
 
 /**
  * The far edge of the table: the empty chair for one more friend, and the way out. Then the cloth, with the invite link
  * lying on it when it is open. `children` is everything else on the cloth.
  */
-export function FarSide({ table, onInvite, onLeave, children }: FarSideProps) {
+export function FarSide({ table, onInvite, onLeave, onRemoveGuest, children }: FarSideProps) {
   const isAlone = table.seats.length === 1;
   const [open, setOpen] = useState<"invite" | "leave" | null>(table.invite_code && isAlone ? "invite" : null);
   const [working, setWorking] = useState(false);
@@ -85,6 +85,20 @@ export function FarSide({ table, onInvite, onLeave, children }: FarSideProps) {
                 Stay
               </Button>
             </div>
+            {table.is_host && !isAlone && (
+              <>
+                <p>Or free one seat. That person’s dishes go with them, and the link still works.</p>
+                <div className={css.actions}>
+                  {table.seats
+                    .filter((seat) => !seat.is_host)
+                    .map((seat) => (
+                      <Button key={seat.name} disabled={working} onClick={() => run(() => onRemoveGuest(seat.name), null)}>
+                        Free {seat.name}’s seat
+                      </Button>
+                    ))}
+                </div>
+              </>
+            )}
           </section>
         )}
         {children}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { publicRoute, readBody, requireJson, sessionCookie, sessionToken } from "@/src/http/api";
+import { bearerToken, publicRoute, readBody, requireJson, sessionCookie, sessionToken } from "@/src/http/api";
 import { joinBody } from "@/src/http/schemas";
 import { inviteView, joinAsGuest, joinTable } from "@/src/services/table";
 import { tableView } from "@/src/services/table-view";
@@ -17,7 +17,7 @@ export const POST = (request: Request, { params }: Context) =>
     const { code } = await params;
     const body = await readBody(request, z.record(z.string(), z.unknown()));
     if (Object.keys(body).length === 0) {
-      const user = await userForToken(db, sessionToken(request));
+      const user = await userForToken(db, bearerToken(request) ?? sessionToken(request));
       await joinTable(db, user.id, code);
       return Response.json(await tableView(db, user));
     }

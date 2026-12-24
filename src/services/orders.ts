@@ -202,14 +202,10 @@ export async function trackOrder(db: Db, userId: string, orderId: string, now = 
   };
 }
 
-/** The newest order placed from this table, or the user's own newest when they sit at none. */
-export async function newestOrder(db: Db, userId: string, tableId: string | null): Promise<OrderView | null> {
-  const [newest] = await db.query<{ id: string }>(
-    `SELECT id FROM orders WHERE CASE WHEN $2::uuid IS NULL THEN user_id = $1 ELSE table_id = $2 END
-     ORDER BY placed_at DESC LIMIT 1`,
-    [userId, tableId],
-  );
-  return newest ? trackOrder(db, userId, newest.id) : null;
+/** The newest orders this user may see, in full. */
+export async function recentOrders(db: Db, userId: string): Promise<OrderView[]> {
+  const rows = await db.query<OrderRow>(`${VISIBLE_ORDERS} ORDER BY o.placed_at DESC LIMIT 5`, [userId]);
+  return Promise.all(rows.map((row) => trackOrder(db, userId, row.id)));
 }
 
 /** What was in these orders. The same dish on two plates is added up. */

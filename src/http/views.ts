@@ -20,12 +20,14 @@ export interface TableView {
   invite_code: string | null;
   /** The host picks the restaurant and places the order. True when eating alone. */
   is_host: boolean;
-  /** Host first, then guests in the order they joined. */
+  /** Host first. */
   seats: Seat[];
   /** The whole table's cart. */
   cart: CartView;
-  /** The newest order placed from this table, or by this user when alone. */
+  /** The order lying on the table: one that is still on its way, or else the newest of the last hours. */
   order: OrderView | null;
+  /** The newest orders this user may see, so that every order card in the chat can show its own status. */
+  orders: OrderView[];
 }
 
 /** What someone holding an invite link may see before they sit down. */

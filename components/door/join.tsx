@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { joinBody } from "@/src/http/schemas";
 import type { InviteView } from "@/src/http/views";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { GenieMark, Wordmark } from "../brand/genie";
 import type { Me } from "../contract";
 import { Button, RuleTags } from "../ui";
 import ui from "../ui.module.css";
+import { LogIn } from "./door";
 import css from "./door.module.css";
 import { RulesBoard } from "./rules-board";
 import { EMPTY, explain, useRulesForm } from "./use-rules-form";
@@ -38,7 +39,7 @@ export function Join({ code, invite, me }: { code: string; invite: InviteView | 
                 Whatever the others order, your plate follows your rules.
               </p>
             </div>
-            {me ? <SitDownAs code={code} me={me} /> : <NewGuest code={code} />}
+            {me ? <SitDownAs code={code} me={me} /> : <NotSignedIn code={code} />}
           </>
         ) : (
           <div className={css.pitch}>
@@ -54,7 +55,14 @@ export function Join({ code, invite, me }: { code: string; invite: InviteView | 
   );
 }
 
-function NewGuest({ code }: { code: string }) {
+function NotSignedIn({ code }: { code: string }) {
+  const [hasAccount, setHasAccount] = useState(false);
+  // Signed in, the same page offers to sit down with the rules of that account.
+  if (hasAccount) return <LogIn onSeated={() => window.location.reload()} />;
+  return <NewGuest code={code} onLogIn={() => setHasAccount(true)} />;
+}
+
+function NewGuest({ code, onLogIn }: { code: string; onLogIn(): void }) {
   const { draft, change, errors, failure, busy, submit } = useRulesForm(EMPTY);
   return (
     <form
@@ -76,6 +84,9 @@ function NewGuest({ code }: { code: string }) {
           <Button type="submit" look="main" disabled={busy}>
             Sit down
           </Button>
+          <Button look="quiet" onClick={onLogIn}>
+            Log in
+          </Button>
         </div>
       </RulesBoard>
     </form>
@@ -93,7 +104,12 @@ function SitDownAs({ code, me }: { code: string; me: Me }) {
       await api.join(code);
       goToTable();
     } catch (error) {
-      setFailure(explain(error));
+      const taken = error instanceof ApiError && error.code === "NAME_TAKEN";
+      setFailure(
+        taken
+          ? `Someone at this table is already called ${me.name}. Change your name in your rules, then open this link again.`
+          : explain(error),
+      );
       setBusy(false);
     }
   }

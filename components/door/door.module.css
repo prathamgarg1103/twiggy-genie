@@ -73,7 +73,8 @@
     column-gap: 48px;
     padding-top: 28px;
   }
-  .pitch {
+  /* Only here: the invite page has a .pitch too, but no area of that name. */
+  .door .pitch {
     grid-area: pitch;
   }
   .entry {

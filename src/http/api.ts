@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDb, type Db } from "../db/client";
-import { AppError } from "../domain/errors";
+import { AppError, toAppError } from "../domain/errors";
 import { issueToken, requireSession, userForToken, type User } from "../services/users";
 
 export const SESSION_COOKIE = "twiggy_session";
@@ -62,9 +62,8 @@ export async function readBody<S extends z.ZodType>(request: Request, schema: S)
 }
 
 export function errorResponse(error: unknown): Response {
-  if (error instanceof AppError) {
-    return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status });
-  }
+  const known = toAppError(error);
+  if (known) return Response.json({ error: { code: known.code, message: known.message } }, { status: known.status });
   if (error instanceof z.ZodError) {
     return Response.json({ error: { code: "INVALID_INPUT", message: z.prettifyError(error) } }, { status: 400 });
   }

@@ -140,13 +140,14 @@ export async function joinAsGuest(
   guest: Omit<ProfileInput, "city" | "address">,
 ): Promise<User> {
   return db.tx(async (tx) => {
-    const [host] = await tx.query<{ city: City; address: string }>(
-      `SELECT h.city, h.address FROM dining_tables t JOIN users h ON h.id = t.host_id
+    const [host] = await tx.query<{ city: City }>(
+      `SELECT h.city FROM dining_tables t JOIN users h ON h.id = t.host_id
        WHERE t.code = $1 AND t.closed_at IS NULL`,
       [cleanCode(code)],
     );
     if (!host) throw closedTable();
-    const user = await createGuest(tx, { ...guest, city: host.city, address: host.address });
+    // The food goes to the host. Where the host lives is not the guest's to keep.
+    const user = await createGuest(tx, { ...guest, city: host.city, address: `Guest address, ${host.city}` });
     await sitDown(tx, user, code);
     return user;
   });
@@ -155,6 +156,26 @@ export async function joinAsGuest(
 /** For the host this closes the table. Someone eating alone has nothing to leave. */
 export async function leaveTable(db: Db, userId: string): Promise<void> {
   await db.tx(async (tx) => standUp(tx, (await lockParty(tx, userId)).user));
+}
+
+/**
+ * The host frees a friend's seat. Without this, a friend who lost their login would block a chair,
+ * share the bill and restrict the shared dishes until the table closes. Their dishes go with them.
+ */
+export async function removeGuest(db: Db, userId: string, name: string): Promise<void> {
+  await db.tx(async (tx) => {
+    const user = await lockUser(tx, userId);
+    const table = await party(tx, user);
+    assertHost(user, table, "free a seat");
+    const seated = table.members.find((m) => m.id !== user.id && sameName(m.name, name));
+    if (!seated) throw new AppError("NOT_FOUND", `Nobody called ${name} sits at this table.`);
+    // People before tables, as everywhere else, so nobody waits in a circle.
+    const guest = await lockUser(tx, seated.id);
+    await tx.query(`SELECT id FROM dining_tables WHERE id = $1 FOR UPDATE`, [user.table_id]);
+    if (guest.table_id !== user.table_id) return; // They have just left by themselves.
+    await tx.query(`DELETE FROM cart_items WHERE user_id = $1`, [guest.id]);
+    await tx.query(`UPDATE users SET table_id = NULL WHERE id = $1`, [guest.id]);
+  });
 }
 
 /** What the invite page shows before someone sits down. No rules, dishes or addresses. */

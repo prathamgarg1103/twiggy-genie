@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Db } from "../db/client";
-import { AppError } from "../domain/errors";
+import { toAppError } from "../domain/errors";
 import type { Eater } from "../domain/rules";
 import { addAllergy, addToCart, updateCartItem, viewCart } from "../services/cart";
 import { getMenu, searchForTable, searchRestaurants } from "../services/catalog";
@@ -35,7 +35,7 @@ Start with find_restaurants_for_table. Use for_guest to choose a dish for a gues
 Everyone pays for their own dishes and an equal part of the shared ones. Each share is compared with that person's own budget.
 ${ORDERING}`,
     guest: `The user is a guest at ${host.name}'s table. Also sitting here: ${others}.
-The user can choose, change and remove their own dishes. Only ${host.name} can switch the restaurant, order or cancel.`,
+The user can choose, change and remove their own dishes. Only ${host.name} can switch the restaurant, place this table's order or cancel it.`,
   };
   return `Twiggy delivers food in ${host.city}. Prices are in rupees.
 The user is ${rulesOf(user)}. Usual budget per order: ${user.budget === null ? "none" : `Rs ${user.budget}`}.
@@ -52,10 +52,10 @@ async function run(work: () => Promise<object>): Promise<CallToolResult> {
     const result = (await work()) as Record<string, unknown>;
     return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
   } catch (error) {
-    const known = error instanceof AppError;
+    const known = toAppError(error);
     if (!known) console.error(error);
     const body = known
-      ? { code: error.code, message: error.message }
+      ? { code: known.code, message: known.message }
       : { code: "INTERNAL", message: "Something went wrong." };
     return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: body }) }] };
   }
@@ -192,20 +192,20 @@ export function createMcpServer(db: Db, user: User, table: Party): McpServer {
       },
       ({ confirmation_id }) => run(() => placeOrder(db, user.id, confirmation_id)),
     );
-
-    server.registerTool(
-      "cancel_order",
-      {
-        title: "Cancel an order",
-        description:
-          "Cancel an order that is not yet out for delivery. Ask the user before calling this. list_orders has the ids.",
-        inputSchema: input(s.orderIdInput),
-        outputSchema: s.orderOutput,
-        annotations: { ...writes, destructiveHint: true },
-      },
-      ({ order_id }) => run(() => cancelOrder(db, user.id, order_id)),
-    );
   }
+
+  server.registerTool(
+    "cancel_order",
+    {
+      title: "Cancel an order",
+      description:
+        "Cancel an order that is not yet out for delivery. Ask the user before calling this. list_orders has the ids.",
+      inputSchema: input(s.orderIdInput),
+      outputSchema: s.orderOutput,
+      annotations: { ...writes, destructiveHint: true },
+    },
+    ({ order_id }) => run(() => cancelOrder(db, user.id, order_id)),
+  );
 
   server.registerTool(
     "track_order",

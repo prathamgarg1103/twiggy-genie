@@ -36,3 +36,13 @@ export class AppError extends Error {
     return STATUS[this.code];
   }
 }
+
+/** The error as something the caller can act on, or null if it is a bug of ours. */
+export function toAppError(error: unknown): AppError | null {
+  if (error instanceof AppError) return error;
+  // Postgres cannot store the character U+0000, which people who test inputs like to send.
+  if ((error as { code?: unknown } | null)?.code === "22021") {
+    return new AppError("INVALID_INPUT", "The text contains a character that cannot be stored.");
+  }
+  return null;
+}
