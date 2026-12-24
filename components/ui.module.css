@@ -4,7 +4,8 @@
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 18px;
+  /* The font sits high in its line, so 3px on top puts the words in the middle. */
+  padding: 3px 18px 0;
   border: 0;
   border-radius: var(--radius);
   font-weight: 650;
@@ -30,7 +31,7 @@
 }
 .quiet {
   background: transparent;
-  padding: 0 10px;
+  padding: 3px 10px 0;
 }
 .quiet:hover:not(:disabled) {
   background: rgb(0 0 0 / 0.06);
@@ -52,7 +53,7 @@
   gap: 5px;
 }
 .rule {
-  padding: 2px 8px;
+  padding: 3px 8px 1px;
   border-radius: 4px;
   background: #fff;
   color: var(--cloth-deep);
