@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AppError } from "../domain/errors";
 import { CITY_NAMES } from "../domain/geo";
 import { DIETS } from "../domain/rules";
-import { searchInput, type SearchFilters } from "../mcp/schemas";
+import { inputObject, menuInput, searchInput, type SearchFilters } from "../mcp/schemas";
 
 const CITY_ALIASES: Record<string, string> = {
   bangalore: "Bengaluru",
@@ -81,5 +81,14 @@ export function searchParams(params: URLSearchParams): SearchFilters {
     else if (isBoolean.has(key)) parsed[key] = value === "true" ? true : value === "false" ? false : value;
     else parsed[key] = value;
   }
-  return z.strictObject(searchInput).parse(parsed);
+  return inputObject(searchInput).parse(parsed);
+}
+
+const { restaurant_id: _, ...menuFilters } = menuInput;
+
+/** `?exclude_allergens=dairy,soy` for a menu, with the same meaning as in the MCP tool. */
+export function menuParams(params: URLSearchParams): { exclude_allergens?: string[] } {
+  const parsed: Record<string, unknown> = Object.fromEntries(params);
+  if (params.has("exclude_allergens")) parsed.exclude_allergens = params.getAll("exclude_allergens").flatMap((v) => v.split(","));
+  return inputObject(menuFilters).parse(parsed);
 }

@@ -46,7 +46,7 @@ function Lettering({ draft, withCity }: { draft: Draft; withCity: boolean }) {
         {ALLERGENS.filter((a) => draft.allergens.includes(a)).map((a) => (
           <li key={a}>No {ALLERGEN_LABEL[a]}.</li>
         ))}
-        {budget > 0 && <li>Nothing over ₹{budget.toLocaleString("en-IN")}.</li>}
+        {budget > 0 && <li>Ask me twice above ₹{budget.toLocaleString("en-IN")}.</li>}
         {withCity && <li>{draft.city} kitchens.</li>}
         <li>No order without my yes.</li>
       </ul>

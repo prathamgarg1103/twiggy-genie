@@ -17,8 +17,6 @@ export const CITY_NAMES = Object.keys(CITIES) as [City, ...City[]];
 
 const ROAD_FACTOR = 1.3; // roads are longer than a straight line
 const SPEED_KMPH = 25; // average two-wheeler speed in city traffic
-/** Farthest straight-line distance we deliver. Covers a whole city, never two. */
-export const MAX_DELIVERY_KM = 30;
 
 export function distanceKm(a: Point, b: Point): number {
   const rad = (deg: number) => (deg * Math.PI) / 180;

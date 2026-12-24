@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { publicRoute, readBody, requireJson, sessionCookie, sessionToken } from "@/src/http/api";
 import { joinBody } from "@/src/http/schemas";
-import { inviteView, joinAsGuest, joinTable, tableView } from "@/src/services/table";
+import { inviteView, joinAsGuest, joinTable } from "@/src/services/table";
+import { tableView } from "@/src/services/table-view";
 import { issueToken, userForToken } from "@/src/services/users";
 
 type Context = { params: Promise<{ code: string }> };

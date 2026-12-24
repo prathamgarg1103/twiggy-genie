@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { POST as postCart } from "../app/api/cart/route";
 import { GET as getInvite, POST as postInvite } from "../app/api/invites/[code]/route";
 import { GET as getEvents } from "../app/api/orders/[id]/events/route";
+import { GET as getMenuRoute } from "../app/api/restaurants/[id]/menu/route";
 import { GET as getTable } from "../app/api/table/route";
 import type { Db } from "../src/db/client";
 import { addToCart } from "../src/services/cart";
@@ -54,6 +56,26 @@ describe("the web routes", () => {
     expect((await join(invite, {})).status).toBe(401);
     const kabir = await issueToken(db, (await person("Kabir")).id, "session");
     expect((await join(invite, {}, `twiggy_session=${kabir}`)).status).toBe(200);
+  });
+
+  it("treats a misspelt allergy filter as an error, like the MCP tools do", async () => {
+    const headers = { authorization: `Bearer ${await issueToken(db, (await person("Asha")).id, "session")}` };
+    const add = (body: object) =>
+      postCart(new Request("http://localhost/api/cart", { method: "POST", headers, body: JSON.stringify(body) }), {
+        params: Promise.resolve({}),
+      });
+    const paneer = await findDish(db, "r.city = 'Bengaluru' AND r.is_open AND 'dairy' = ANY(d.allergens)");
+    expect((await add({ dish_id: paneer.id, exclude_allergen: ["dairy"] })).status).toBe(400);
+    expect((await add({ dish_id: paneer.id, exclude_allergens: ["dairy"] })).status).toBe(422);
+    expect((await add({ dish_id: paneer.id, restaurant_id: "R001" })).status).toBe(200);
+
+    const menu = async (query: string) =>
+      getMenuRoute(new Request(`http://localhost/api/restaurants/x/menu${query}`, { headers }), {
+        params: Promise.resolve({ id: paneer.restaurant_id }),
+      });
+    const { dishes } = await (await menu("?exclude_allergens=dairy,soy")).json();
+    expect(dishes.find((d: { dish_id: string }) => d.dish_id === paneer.id).allowed_for_user).toBe(false);
+    expect((await menu("?exclude_allergen=dairy")).status).toBe(400);
   });
 
   it("streams every status until the order is delivered, and hides other people's orders", async () => {

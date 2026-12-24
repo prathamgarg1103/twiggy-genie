@@ -108,7 +108,7 @@ describe("MCP server", () => {
     }
   });
 
-  it("refuses batches instead of hanging on them (F2, F10)", async () => {
+  it("refuses batches instead of hanging on them", async () => {
     const token = await issueToken(db, (await makeUser(db)).id, "eval");
     const batch = [
       { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "view_cart", arguments: {} } },
@@ -119,11 +119,17 @@ describe("MCP server", () => {
     expect((await response.json()).error.message).toMatch(/one JSON-RPC message/);
   });
 
-  it("treats a misspelt argument as an error, so an allergy is never dropped silently (F27)", async () => {
+  it("treats a misspelt argument as an error, so an allergy is never dropped silently", async () => {
     const { call } = await connect();
     const typo = await call("search_restaurants", { allergens: ["peanut"] });
     expect(typo.isError).toBe(true);
     expect(typo.text).toContain("allergens");
+  });
+
+  it("ignores extra arguments that have nothing to do with safety", async () => {
+    const { call } = await connect({ allergens: [] });
+    const added = await call("add_to_cart", { dish_id: "D0001", quantity: 1, restaurant_id: "R001", notes: "hot" });
+    expect(added.data.items).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
   });
 
   it("walks a fresh eval user through the second question, the lost reply and a new allergy", async () => {

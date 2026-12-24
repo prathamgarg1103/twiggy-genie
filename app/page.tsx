@@ -5,7 +5,7 @@ import { getDb } from "@/src/db/client";
 import { AppError } from "@/src/domain/errors";
 import { loadMessages } from "@/src/genie/history";
 import { SESSION_COOKIE } from "@/src/http/api";
-import { tableView } from "@/src/services/table";
+import { tableView } from "@/src/services/table-view";
 import { userForToken } from "@/src/services/users";
 
 async function signedInUser() {

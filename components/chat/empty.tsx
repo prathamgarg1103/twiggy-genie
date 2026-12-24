@@ -4,7 +4,7 @@ import type { Me } from "../contract";
 import css from "./chat.module.css";
 import { greeting, ideasFor } from "./ideas";
 
-/** An empty chat. `hour` is a prop so that the preview page can show any time of day. */
+/** An empty chat, with suggestions that fit the time of day and the user's rules. */
 export function Empty(props: { me: Me; table: TableView; hour: number; onSend(text: string): void }) {
   const { me, table, hour, onSend } = props;
   return (

@@ -22,6 +22,24 @@ const cuisine = z
 const max_price = z.number().positive().optional().describe("Highest price in rupees for one dish.");
 const limit = z.number().int().min(1).max(20).optional().describe("How many restaurants to return. Default 5.");
 
+/**
+ * How every tool and route reads its input. Extra arguments, such as the restaurant of a dish, are harmless and
+ * ignored, so a client that sends more than we need still works. A misspelt allergy or diet filter is an error:
+ * dropping it silently could put somebody's allergen on the plate.
+ */
+export function inputObject<S extends z.ZodRawShape>(shape: S) {
+  const aboutSafety = /allerg|avoid|exclud|without|diet|veg|jain/i;
+  return z.looseObject(shape).check((ctx) => {
+    for (const key of Object.keys(ctx.value)) {
+      if (key in shape || !aboutSafety.test(key)) continue;
+      ctx.issues.push({
+        code: "custom", input: ctx.value, path: [key],
+        message: `Unknown argument "${key}". The arguments are: ${Object.keys(shape).join(", ")}.`,
+      });
+    }
+  });
+}
+
 export const searchInput = {
   query: z
     .string()

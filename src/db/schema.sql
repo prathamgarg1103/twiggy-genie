@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS cart_items (
 CREATE TABLE IF NOT EXISTS confirmations (
   id            text PRIMARY KEY,
   user_id       uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  fingerprint   text NOT NULL,           -- hash of cart, prices and address
+  fingerprint   text NOT NULL,           -- hash of dishes, eaters, prices, address, people and budgets
   acknowledged  boolean NOT NULL,        -- true once a large or over-budget order was asked about again
   expires_at    timestamptz NOT NULL,
   used_at       timestamptz

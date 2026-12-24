@@ -3,7 +3,8 @@ import type { Db } from "../src/db/client";
 import type { Allergen, Diet } from "../src/domain/rules";
 import { addAllergy, addToCart, updateCartItem, viewCart } from "../src/services/cart";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../src/services/orders";
-import { inviteView, joinTable, leaveTable, MAX_SEATS, openTable, tableView } from "../src/services/table";
+import { inviteView, joinTable, leaveTable, MAX_SEATS, openTable } from "../src/services/table";
+import { tableView } from "../src/services/table-view";
 import { createGuest, type User } from "../src/services/users";
 import { findDish, freshDb } from "./helpers";
 

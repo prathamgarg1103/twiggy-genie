@@ -1,5 +1,6 @@
 import { userRoute } from "@/src/http/api";
-import { leaveTable, openTable, tableView } from "@/src/services/table";
+import { leaveTable, openTable } from "@/src/services/table";
+import { tableView } from "@/src/services/table-view";
 
 export const GET = userRoute(async ({ db, user }) => Response.json(await tableView(db, user)));
 

@@ -165,13 +165,13 @@ function interrupted(match: string, after: (tx: Db) => Promise<unknown>): Db {
 }
 
 describe("confirmation, reviewed problems", () => {
-  it("a used id answers with the order it placed (F5, F30)", async () => {
+  it("a used id answers with the order it placed", async () => {
     const user = await makeUser(db);
     const { confirmation_id, order } = await placed(user);
     await expect(placeOrder(db, user.id, confirmation_id)).rejects.toThrow(order.order_id);
     expect((await listOrders(db, user.id)).orders).toMatchObject([{ order_id: order.order_id, status: "PLACED" }]);
   });
-  it("a budget lowered after the second question needs a new preview (F6)", async () => {
+  it("a budget lowered after the second question needs a new preview", async () => {
     const user = await makeUser(db);
     await add(user, (await safeDish("d.price > 110")).id, 20);
     const first = await placeOrder(db, user.id, (await previewOrder(db, user.id)).confirmation_id);
@@ -179,7 +179,7 @@ describe("confirmation, reviewed problems", () => {
     await db.query(`UPDATE users SET budget = 500 WHERE id = $1`, [user.id]);
     await expect(placeOrder(db, user.id, first.confirmation_id)).rejects.toEqual(code("CART_CHANGED"));
   });
-  it("an id that expires while waiting for the lock is refused (F7)", async () => {
+  it("an id that expires while waiting for the lock is refused", async () => {
     const user = await makeUser(db);
     await add(user, (await safeDish()).id);
     const { confirmation_id } = await previewOrder(db, user.id);
@@ -189,7 +189,7 @@ describe("confirmation, reviewed problems", () => {
     });
     await expect(placeOrder(slowLock, user.id, confirmation_id)).rejects.toEqual(code("CONFIRMATION_EXPIRED"));
   });
-  it("items add up to the total even if a price changes while placing (F8)", async () => {
+  it("items add up to the total even if a price changes while placing", async () => {
     const user = await makeUser(db);
     const dish = await safeDish();
     await add(user, dish.id, 2);
@@ -203,7 +203,7 @@ describe("confirmation, reviewed problems", () => {
     expect(result.order.total).toBe(dish.price * 2);
     expect(result.order.items).toMatchObject([{ price: dish.price, quantity: 2 }]);
   });
-  it("the first id leads to the right next step after a second question (F28)", async () => {
+  it("the first id leads to the right next step after a second question", async () => {
     const user = await makeUser(db, { budget: 50 });
     await add(user, (await safeDish()).id);
     const { confirmation_id } = await previewOrder(db, user.id);
@@ -213,7 +213,7 @@ describe("confirmation, reviewed problems", () => {
     await expect(placeOrder(db, user.id, confirmation_id)).rejects.toThrow(/use the confirmation_id from that answer/);
     expect((await placeOrder(db, user.id, again.confirmation_id)).status).toBe("PLACED");
   });
-  it("an allergy mentioned in chat stops the dish from being added (F27)", async () => {
+  it("an allergy mentioned in chat stops the dish from being added", async () => {
     const user = await makeUser(db);
     const dish = await safeDish("'peanut' = ANY(d.allergens)");
     await expect(
@@ -223,7 +223,7 @@ describe("confirmation, reviewed problems", () => {
 });
 
 describe("orders", () => {
-  it("count the minutes down on the simulated clock (F20, F32)", async () => {
+  it("count the minutes down on the simulated clock", async () => {
     const user = await makeUser(db);
     const { order } = await placed(user);
     const minutes = async (at: number) =>

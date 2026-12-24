@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tagFish } from "../src/db/seed";
-import { CITIES, distanceKm, MAX_DELIVERY_KM, travelMinutes, type City } from "../src/domain/geo";
+import { CITIES, distanceKm, travelMinutes, type City } from "../src/domain/geo";
 import { canCancel, statusAt, timeline } from "../src/domain/lifecycle";
 import {
   DIETS, dietAllows, dishViolations, normalizeAllergens, reconfirmReasons, sharedRules, type Allergen, type Diet,
@@ -62,10 +62,10 @@ describe("travel time", () => {
     expect(near).toBeGreaterThan(0);
     expect(far).toBeGreaterThan(near);
   });
-  it("every restaurant is within delivery range of its own city centre", () => {
+  it("every restaurant is within 30 km of its own city centre, so a city is one delivery area", () => {
     const restaurants = JSON.parse(readFileSync("data/raw/twiggy_genie_v1/restaurants.json", "utf8")) as
       { city: City; lat: number; lng: number }[];
-    for (const r of restaurants) expect(distanceKm(r, CITIES[r.city])).toBeLessThan(MAX_DELIVERY_KM);
+    for (const r of restaurants) expect(distanceKm(r, CITIES[r.city])).toBeLessThan(30);
   });
 });
 

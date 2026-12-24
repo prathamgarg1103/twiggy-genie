@@ -155,7 +155,7 @@ describe("search in a query string", () => {
       exclude_allergens: ["egg", "dairy", "gluten"], max_price: 300, veg_only: true,
     });
   });
-  it.each(["max_price=100&max_price=900", "max_price=", "max_price=%20", "limit=x", "veg_only=1", "colour=red"])(
+  it.each(["max_price=100&max_price=900", "max_price=", "max_price=%20", "limit=x", "veg_only=1", "exclude_allergen=dairy"])(
     "refuses ?%s", (query) => expect(() => parse(query)).toThrow(),
   );
 });

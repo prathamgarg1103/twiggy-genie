@@ -3,9 +3,7 @@ import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
 import type { City } from "../domain/geo";
 import { sharedRules } from "../domain/rules";
-import type { InviteView, TableView } from "../http/views";
-import { cartOf } from "./cart";
-import { newestOrder } from "./orders";
+import type { InviteView } from "../http/views";
 import { createGuest, lockUser, type ProfileInput, type User } from "./users";
 
 /** The host and up to five friends. */
@@ -172,25 +170,4 @@ export async function inviteView(db: Db, code: string): Promise<InviteView> {
   );
   if (!view) throw closedTable();
   return view;
-}
-
-export async function tableView(db: Db, user: User): Promise<TableView> {
-  const table = await party(db, user);
-  const { host, members } = table;
-  const [open] = await db.query<{ code: string }>(`SELECT code FROM dining_tables WHERE id = $1`, [host.table_id]);
-  const { cart, amounts } = await cartOf(db, user, table);
-  return {
-    invite_code: open?.code ?? null,
-    is_host: user.id === host.id,
-    seats: members.map((m, i) => ({
-      name: m.name,
-      diet: m.diet,
-      allergens: m.allergens,
-      amount: amounts[i]!,
-      is_you: m.id === user.id,
-      is_host: m.id === host.id,
-    })),
-    cart,
-    order: await newestOrder(db, user.id, host.table_id),
-  };
 }

@@ -68,8 +68,7 @@ export function createMcpServer(db: Db, user: User, table: Party): McpServer {
   const readOnly = { readOnlyHint: true, openWorldHint: false };
   const writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
-  // A misspelt argument is an error. Dropping it silently could drop somebody's allergy.
-  const input = z.strictObject;
+  const input = s.inputObject;
   // Only a host has these arguments. For everyone else they are missing, which their types allow.
   const whose = role === "host" ? s.forGuestInput : ({} as typeof s.forGuestInput);
   const { replace_cart, ...addInput } = s.addToCartInput;
