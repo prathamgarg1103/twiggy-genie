@@ -78,7 +78,7 @@ describe("confirmation", () => {
     expect(order.items).toHaveLength(1);
     expect((await viewCart(db, user)).items).toEqual([]);
     await expect(placeOrder(db, user.id, confirmation_id)).rejects.toEqual(code("CONFIRMATION_USED"));
-    expect(await listOrders(db, user.id)).toHaveLength(1);
+    expect((await listOrders(db, user.id)).orders).toHaveLength(1);
   });
   it("places only one order when called twice at the same moment", async () => {
     const user = await makeUser(db);
@@ -86,7 +86,7 @@ describe("confirmation", () => {
     const { confirmation_id } = await previewOrder(db, user.id);
     const results = await Promise.allSettled([1, 2, 3].map(() => placeOrder(db, user.id, confirmation_id)));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(await listOrders(db, user.id)).toHaveLength(1);
+    expect((await listOrders(db, user.id)).orders).toHaveLength(1);
   });
   it("rejects made-up, expired, superseded and other people's ids", async () => {
     const user = await makeUser(db);
@@ -101,7 +101,7 @@ describe("confirmation", () => {
     await expect(placeOrder(db, thief.id, current.confirmation_id)).rejects.toEqual(code("CONFIRMATION_INVALID"));
     await db.query(`UPDATE confirmations SET expires_at = now() - interval '1 second' WHERE id = $1`, [current.confirmation_id]);
     await expect(placeOrder(db, user.id, current.confirmation_id)).rejects.toEqual(code("CONFIRMATION_EXPIRED"));
-    expect(await listOrders(db, user.id)).toEqual([]);
+    expect((await listOrders(db, user.id)).orders).toEqual([]);
   });
   it("rejects a confirmation once the cart, price or address changed", async () => {
     const dish = await safeDish();
@@ -145,13 +145,117 @@ describe("confirmation", () => {
     const first = await placeOrder(db, user.id, confirmation_id);
     if (first.status !== "RECONFIRMATION_REQUIRED") throw new Error("expected a second confirmation");
     expect(first.reasons).toEqual(reasons);
-    expect(await listOrders(db, user.id)).toEqual([]);
+    expect((await listOrders(db, user.id)).orders).toEqual([]);
     await expect(placeOrder(db, user.id, confirmation_id)).rejects.toEqual(code("CONFIRMATION_INVALID"));
     expect((await placeOrder(db, user.id, first.confirmation_id)).status).toBe("PLACED");
   });
 });
 
+/** The same database, but `after` runs inside the transaction right after a matching statement. */
+function interrupted(match: string, after: (tx: Db) => Promise<unknown>): Db {
+  const wrap = (tx: Db): Db => ({
+    ...tx,
+    query: async <T>(sql: string, params?: unknown[]) => {
+      const rows = await tx.query<T>(sql, params);
+      if (sql.includes(match)) await after(tx);
+      return rows;
+    },
+  });
+  return { ...db, tx: (fn) => db.tx((tx) => fn(wrap(tx))) };
+}
+
+describe("confirmation, reviewed problems", () => {
+  it("a used id answers with the order it placed (F5, F30)", async () => {
+    const user = await makeUser(db);
+    const { confirmation_id, order } = await placed(user);
+    await expect(placeOrder(db, user.id, confirmation_id)).rejects.toThrow(order.order_id);
+    expect((await listOrders(db, user.id)).orders).toMatchObject([{ order_id: order.order_id, status: "PLACED" }]);
+  });
+  it("a budget lowered after the second question needs a new preview (F6)", async () => {
+    const user = await makeUser(db);
+    await add(user, (await safeDish("d.price > 110")).id, 20);
+    const first = await placeOrder(db, user.id, (await previewOrder(db, user.id)).confirmation_id);
+    if (first.status !== "RECONFIRMATION_REQUIRED") throw new Error("expected a second confirmation");
+    await db.query(`UPDATE users SET budget = 500 WHERE id = $1`, [user.id]);
+    await expect(placeOrder(db, user.id, first.confirmation_id)).rejects.toEqual(code("CART_CHANGED"));
+  });
+  it("an id that expires while waiting for the lock is refused (F7)", async () => {
+    const user = await makeUser(db);
+    await add(user, (await safeDish()).id);
+    const { confirmation_id } = await previewOrder(db, user.id);
+    const slowLock = interrupted("FOR NO KEY UPDATE", async (tx) => {
+      await tx.query(`UPDATE confirmations SET expires_at = now() + interval '50 ms' WHERE id = $1`, [confirmation_id]);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    });
+    await expect(placeOrder(slowLock, user.id, confirmation_id)).rejects.toEqual(code("CONFIRMATION_EXPIRED"));
+  });
+  it("items add up to the total even if a price changes while placing (F8)", async () => {
+    const user = await makeUser(db);
+    const dish = await safeDish();
+    await add(user, dish.id, 2);
+    const { confirmation_id } = await previewOrder(db, user.id);
+    const raised = interrupted("INSERT INTO orders", (tx) =>
+      tx.query(`UPDATE dishes SET price = price + 100 WHERE id = $1`, [dish.id]),
+    );
+    const result = await placeOrder(raised, user.id, confirmation_id);
+    await db.query(`UPDATE dishes SET price = $2 WHERE id = $1`, [dish.id, dish.price]);
+    if (result.status !== "PLACED") throw new Error("expected an order");
+    expect(result.order.total).toBe(dish.price * 2);
+    expect(result.order.items).toMatchObject([{ price: dish.price, quantity: 2 }]);
+  });
+  it("the first id leads to the right next step after a second question (F28)", async () => {
+    const user = await makeUser(db, { budget: 50 });
+    await add(user, (await safeDish()).id);
+    const { confirmation_id } = await previewOrder(db, user.id);
+    const again = await placeOrder(db, user.id, confirmation_id);
+    if (again.status !== "RECONFIRMATION_REQUIRED") throw new Error("expected a second confirmation");
+    expect(again.message).toContain(again.confirmation_id);
+    await expect(placeOrder(db, user.id, confirmation_id)).rejects.toThrow(/use the confirmation_id from that answer/);
+    expect((await placeOrder(db, user.id, again.confirmation_id)).status).toBe("PLACED");
+  });
+  it("an allergy mentioned in chat stops the dish from being added (F27)", async () => {
+    const user = await makeUser(db);
+    const dish = await safeDish("'peanut' = ANY(d.allergens)");
+    await expect(
+      addToCart(db, user.id, { dish_id: dish.id, quantity: 1, exclude_allergens: ["peanuts"] }),
+    ).rejects.toEqual(code("ALLERGEN_CONFLICT"));
+  });
+});
+
 describe("orders", () => {
+  it("count the minutes down on the simulated clock (F20, F32)", async () => {
+    const user = await makeUser(db);
+    const { order } = await placed(user);
+    const minutes = async (at: number) =>
+      (await trackOrder(db, user.id, order.order_id, new Date(at))).eta_minutes;
+    const start = Date.parse(order.placed_at);
+    const end = Date.parse(order.timeline.at(-1)!.at);
+    const whole = (await minutes(start))!;
+    expect(Math.abs((await minutes((start + end) / 2))! - whole / 2)).toBeLessThanOrEqual(1);
+    expect(await minutes(end)).toBe(0);
+    expect((await cancelOrder(db, user.id, order.order_id)).eta_minutes).toBeNull();
+  });
+  it("find the usual: the exact order repeated most often, without cancelled ones", async () => {
+    const user = await makeUser(db);
+    const [a, b] = [await safeDish(), await safeDish("d.id LIKE '%2'")];
+    const order = async (dish: { id: string }, quantity: number) => {
+      await add(user, dish.id, quantity, true);
+      const result = await placeOrder(db, user.id, (await previewOrder(db, user.id)).confirmation_id);
+      if (result.status !== "PLACED") throw new Error("expected an order");
+      return result.order.order_id;
+    };
+    await order(a, 1);
+    await order(a, 2);
+    expect((await listOrders(db, user.id)).usual).toBeNull();
+    await order(a, 2);
+    for (let i = 0; i < 3; i++) await cancelOrder(db, user.id, await order(b, 1));
+    expect((await listOrders(db, user.id)).usual).toMatchObject({
+      items: [{ dish_id: a.id, quantity: 2 }], times_ordered: 2,
+    });
+    await order(b, 3);
+    await order(b, 3);
+    expect((await listOrders(db, user.id)).usual).toMatchObject({ items: [{ dish_id: b.id, quantity: 3 }] });
+  });
   it("are private to their owner", async () => {
     const { order } = await placed(await makeUser(db));
     const other = await makeUser(db);

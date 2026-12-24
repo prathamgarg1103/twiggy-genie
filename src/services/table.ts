@@ -1,33 +1,196 @@
+import { randomInt } from "node:crypto";
 import type { Db } from "../db/client";
+import { AppError } from "../domain/errors";
+import type { City } from "../domain/geo";
+import { sharedRules } from "../domain/rules";
 import type { InviteView, TableView } from "../http/views";
-import type { User } from "./users";
+import { cartOf } from "./cart";
+import { newestOrder } from "./orders";
+import { createGuest, lockUser, type ProfileInput, type User } from "./users";
 
 /** The host and up to five friends. */
 export const MAX_SEATS = 6;
 
-const notBuilt = () => new Error("Shared tables are not built yet");
+/** What `for_guest` and the cart call a dish that the whole table shares. */
+export const EVERYONE = "everyone";
 
-/** Everyone whose dishes go into this user's order, host first. Someone eating alone is a table for one. */
-export async function party(_db: Db, _user: User): Promise<{ host: User; members: User[] }> {
-  throw notBuilt();
+/** Everyone whose dishes go into one order, host first. Someone eating alone is a table for one. */
+export interface Party {
+  host: User;
+  members: User[];
 }
 
-export async function openTable(_db: Db, _userId: string): Promise<{ code: string }> {
-  throw notBuilt();
+/** Reads who sits at this user's open table right now. Without one, the user is the whole party. */
+export async function party(db: Db, user: User): Promise<Party> {
+  const members = await db.query<User>(
+    `SELECT u.id, u.email, u.name, u.diet, u.allergens, u.city, u.address, u.lat, u.lng, u.budget, u.table_id
+     FROM users u JOIN dining_tables t ON t.id = u.table_id
+     WHERE t.closed_at IS NULL AND t.id = (SELECT table_id FROM users WHERE id = $1)
+     ORDER BY u.id = t.host_id DESC, u.created_at, u.id`,
+    [user.id],
+  );
+  if (members.length === 0) members.push({ ...user, table_id: null });
+  return { host: members[0]!, members };
 }
 
-export async function joinTable(_db: Db, _userId: string, _code: string): Promise<void> {
-  throw notBuilt();
+/**
+ * The start of every change to a cart or an order. Always locks in this order: your own
+ * user row, then the table. Nobody ever locks another member's row, so two people at one
+ * table can wait for each other but never deadlock.
+ */
+export async function lockParty(tx: Db, userId: string): Promise<Party & { user: User }> {
+  const user = await lockUser(tx, userId);
+  await tx.query(`SELECT id FROM dining_tables WHERE id = $1 FOR UPDATE`, [user.table_id]);
+  return { user, ...(await party(tx, user)) };
 }
 
-export async function leaveTable(_db: Db, _userId: string): Promise<void> {
-  throw notBuilt();
+export function assertHost(user: User, { host }: Party, action: string): void {
+  if (user.id === host.id) return;
+  throw new AppError("FORBIDDEN", `Only ${host.name}, who opened this table, can ${action}.`);
 }
 
-export async function inviteView(_db: Db, _code: string): Promise<InviteView> {
-  throw notBuilt();
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Turns `for_guest` into the person who owns the dish. A shared dish belongs to the host.
+ * Without a name it is the caller's own dish.
+ */
+export function whoseDish(user: User, { host, members }: Party, forGuest?: string): { owner: User; shared: boolean } {
+  if (forGuest === undefined) return { owner: user, shared: false };
+  const shared = sameName(forGuest, EVERYONE);
+  const named = shared ? [host] : members.filter((m) => sameName(m.name, forGuest));
+  // Never guess between two people: a wrong guess could serve someone their allergen.
+  if (named.length !== 1) {
+    const names = members.map((m) => m.name).join(", ");
+    throw new AppError("NOT_FOUND", `"${forGuest}" does not name one person at the table. Sitting here: ${names}.`);
+  }
+  const owner = named[0]!;
+  if (user.id !== host.id && (shared || owner.id !== user.id)) {
+    throw new AppError("FORBIDDEN", `Only ${host.name} can choose dishes for other people. You can change your own.`);
+  }
+  return { owner, shared };
 }
 
-export async function tableView(_db: Db, _user: User): Promise<TableView> {
-  throw notBuilt();
+/** The caller as search and menu should see them: the rules of whoever eats, delivered to the host. */
+export function searchingFor(user: User, table: Party, forGuest?: string): User {
+  const { owner, shared } = whoseDish(user, table, forGuest);
+  const { name, diet, allergens } = shared ? sharedRules(table.members) : owner;
+  return { ...table.host, name, diet, allergens, budget: user.budget };
+}
+
+/** No lookalikes such as 0 and o. Six characters make about 900 million codes. */
+const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+const newCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+const cleanCode = (code: string) => code.trim().toLowerCase();
+const closedTable = () => new AppError("NOT_FOUND", "This table has closed. Ask for a new link.");
+
+/** Opens a shared table. If the user already hosts one, its code stays the same. */
+export async function openTable(db: Db, userId: string): Promise<{ code: string }> {
+  return db.tx(async (tx) => {
+    const { user, host } = await lockParty(tx, userId);
+    if (user.id !== host.id) throw new AppError("FORBIDDEN", `You are at ${host.name}'s table. Leave it first.`);
+    const [current] = await tx.query<{ code: string }>(`SELECT code FROM dining_tables WHERE id = $1`, [host.table_id]);
+    if (current) return current;
+    const [opened] = await tx.query<{ id: string; code: string }>(
+      `INSERT INTO dining_tables (code, host_id) VALUES ($1, $2) RETURNING id, code`,
+      [newCode(), user.id],
+    );
+    await tx.query(`UPDATE users SET table_id = $2 WHERE id = $1`, [user.id, opened!.id]);
+    return { code: opened!.code };
+  });
+}
+
+/** Gets up from the table. When the host does, the table closes: shared dishes go, guests keep their own. */
+async function standUp(tx: Db, user: User): Promise<void> {
+  const closed = await tx.query(
+    `UPDATE dining_tables SET closed_at = now() WHERE id = $1 AND host_id = $2 AND closed_at IS NULL RETURNING id`,
+    [user.table_id, user.id],
+  );
+  if (closed.length > 0) await tx.query(`DELETE FROM cart_items WHERE user_id = $1 AND shared`, [user.id]);
+  await tx.query(`UPDATE users SET table_id = NULL WHERE id = $1`, [user.id]);
+}
+
+/** Sits a user down. They must already be locked, or created in this transaction. */
+async function sitDown(tx: Db, user: User, code: string): Promise<void> {
+  // The old and the new table are locked together and sorted, so two people swapping tables cannot deadlock.
+  const tables = await tx.query<{ id: string; code: string }>(
+    `SELECT id, code FROM dining_tables WHERE (id = $1 OR code = $2) AND closed_at IS NULL ORDER BY id FOR UPDATE`,
+    [user.table_id, cleanCode(code)],
+  );
+  const table = tables.find((t) => t.code === cleanCode(code));
+  if (!table) throw closedTable();
+  if (table.id === user.table_id) return;
+
+  const seated = await tx.query<{ name: string }>(`SELECT name FROM users WHERE table_id = $1`, [table.id]);
+  if (seated.length >= MAX_SEATS) throw new AppError("FORBIDDEN", `This table is full. It seats ${MAX_SEATS}.`);
+  if ([EVERYONE, ...seated.map((s) => s.name)].some((name) => sameName(name, user.name))) {
+    throw new AppError("NAME_TAKEN", `Someone at this table is already called ${user.name}. Use another name.`);
+  }
+  await standUp(tx, user);
+  await tx.query(`DELETE FROM cart_items WHERE user_id = $1`, [user.id]);
+  await tx.query(`UPDATE users SET table_id = $2 WHERE id = $1`, [user.id, table.id]);
+}
+
+export async function joinTable(db: Db, userId: string, code: string): Promise<void> {
+  await db.tx(async (tx) => sitDown(tx, await lockUser(tx, userId), code));
+}
+
+/** A friend without an account. If there is no seat for them, no user is left behind either. */
+export async function joinAsGuest(
+  db: Db,
+  code: string,
+  guest: Omit<ProfileInput, "city" | "address">,
+): Promise<User> {
+  return db.tx(async (tx) => {
+    const [host] = await tx.query<{ city: City; address: string }>(
+      `SELECT h.city, h.address FROM dining_tables t JOIN users h ON h.id = t.host_id
+       WHERE t.code = $1 AND t.closed_at IS NULL`,
+      [cleanCode(code)],
+    );
+    if (!host) throw closedTable();
+    const user = await createGuest(tx, { ...guest, city: host.city, address: host.address });
+    await sitDown(tx, user, code);
+    return user;
+  });
+}
+
+/** For the host this closes the table. Someone eating alone has nothing to leave. */
+export async function leaveTable(db: Db, userId: string): Promise<void> {
+  await db.tx(async (tx) => standUp(tx, (await lockParty(tx, userId)).user));
+}
+
+/** What the invite page shows before someone sits down. No rules, dishes or addresses. */
+export async function inviteView(db: Db, code: string): Promise<InviteView> {
+  const [view] = await db.query<InviteView>(
+    `SELECT h.name AS host, h.city,
+            (SELECT r.name FROM users u JOIN cart_items c ON c.user_id = u.id JOIN dishes d ON d.id = c.dish_id
+             JOIN restaurants r ON r.id = d.restaurant_id WHERE u.table_id = t.id LIMIT 1) AS restaurant,
+            (SELECT count(*)::int FROM users u WHERE u.table_id = t.id) AS seats_taken
+     FROM dining_tables t JOIN users h ON h.id = t.host_id
+     WHERE t.code = $1 AND t.closed_at IS NULL`,
+    [cleanCode(code)],
+  );
+  if (!view) throw closedTable();
+  return view;
+}
+
+export async function tableView(db: Db, user: User): Promise<TableView> {
+  const table = await party(db, user);
+  const { host, members } = table;
+  const [open] = await db.query<{ code: string }>(`SELECT code FROM dining_tables WHERE id = $1`, [host.table_id]);
+  const { cart, amounts } = await cartOf(db, user, table);
+  return {
+    invite_code: open?.code ?? null,
+    is_host: user.id === host.id,
+    seats: members.map((m, i) => ({
+      name: m.name,
+      diet: m.diet,
+      allergens: m.allergens,
+      amount: amounts[i]!,
+      is_you: m.id === user.id,
+      is_host: m.id === host.id,
+    })),
+    cart,
+    order: await newestOrder(db, user.id, host.table_id),
+  };
 }
