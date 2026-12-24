@@ -8,6 +8,8 @@ one meal for all of you, and every plate is checked against the person sitting b
 
 It works in the browser, and from Claude, Cursor or any other MCP client with the same account, rules and cart.
 
+![Three friends at one table. Each plate is checked against the rules on its name card.](docs/table.png)
+
 - **Live:** https://twiggy-genie-nine-bay.vercel.app
 - **Test logins:** `asha@example.com` and `aarav@example.com`, password `rules-on-the-wall`. Asha is vegetarian, avoids peanuts
   and tree nuts, and has past orders, so you can ask for "my usual". Or press **Take a seat** to start without an account.
