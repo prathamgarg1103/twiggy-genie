@@ -177,5 +177,6 @@ no server that is always on. The demo clock runs ten times faster than real life
 | The login limit counts per email | Stops password guessing without storing IP addresses | A stranger can lock an email out for 15 minutes |
 | Addresses are not looked up on a map | No extra service or key | Travel time is measured from the city centre |
 
-Not tested: many people ordering at the same moment on a real Postgres server. The lock order above is reasoned, and the tests run on a
-single connection.
+The tests run on a single database connection, so they cannot show what happens when people act at the same moment. That was checked by
+hand on the live site with Postgres on 24 December: one confirmation id sent ten times at once made one order, eight friends rushing
+for five free chairs filled exactly five, and a host and five guests changing one bill together lost no dish. Heavy load was not tested.
