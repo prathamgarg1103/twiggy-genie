@@ -19,6 +19,13 @@ export function FarSide({ table, onInvite, onLeave, children }: FarSideProps) {
   const [open, setOpen] = useState<"invite" | "leave" | null>(table.invite_code && isAlone ? "invite" : null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [seated, setSeated] = useState(table.seats.length);
+
+  // Somebody used the link, so the note can leave the table. The empty chair brings it back.
+  if (seated !== table.seats.length) {
+    setSeated(table.seats.length);
+    if (table.seats.length > seated && open === "invite") setOpen(null);
+  }
 
   async function run(action: () => Promise<void>, then: "invite" | null) {
     setWorking(true);
