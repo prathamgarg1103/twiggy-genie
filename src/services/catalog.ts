@@ -111,8 +111,8 @@ function dishesInCity(db: Db, city: string): Promise<CatalogRow[]> {
 
 /**
  * Finds dishes this user can safely order in their city, grouped by restaurant.
- * `filtered_out` counts what each rule removed, so the agent can explain an
- * empty result ("every Chinese dish here contains soy") instead of guessing.
+ * `filtered_out` counts what each rule removed. An empty result also gets a `note`
+ * ("every Chinese dish here contains soy"), so the agent can explain it instead of guessing.
  */
 export async function searchRestaurants(db: Db, user: User, filters: SearchFilters): Promise<SearchResult> {
   const rows = await dishesInCity(db, user.city);
@@ -127,12 +127,12 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
   const hits = new Map<string, RestaurantHit>();
   const ranks = new Map<string, number>();
   const travelTimes = new Map<string, number>();
-  let text_matches = 0;
+  const matches: CatalogRow[] = [];
 
   for (const row of rows) {
     const rank = textRank(row, queryWords);
     if (rank === null || !fitsCuisine(row, cuisineWords)) continue;
-    text_matches++;
+    matches.push(row);
     ranks.set(row.dish_id, rank);
 
     const travel = travelTimes.get(row.restaurant_id) ?? travelMinutes(row, user);
@@ -184,9 +184,49 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
       total_matching_dishes: r.matching_dishes.length,
     })),
     total_restaurants: all.length,
-    text_matches,
+    text_matches: matches.length,
     filtered_out,
+    ...(all.length === 0 && {
+      note: matches.length === 0 ? noMatch(rows, user, eater, filters) : allRemoved(matches, user, eater, filters),
+    }),
   };
+}
+
+const isSafe = (row: CatalogRow, eater: Eater) => row.is_open && dishViolations(row, eater).length === 0;
+
+/** Nothing has this name. Says what sounds similar, so nobody has to search the city by trial and error. */
+function noMatch(rows: CatalogRow[], user: User, eater: Eater, { query, cuisine }: SearchFilters): string {
+  const wished = searchWords(query).filter((word) => word.length >= 4);
+  const similar = (name: string) => words(name).some((word) => wished.includes(word));
+  const dishes = examples(rows.filter((row) => isSafe(row, eater) && similar(row.name)), wished);
+  const restaurants = rows.filter((r) => similar(r.restaurant_name)).map((r) => `${r.restaurant_name} (${r.restaurant_id})`);
+  const list = (names: string[]) => [...new Set(names)].join(", ");
+  return [
+    `Nothing in ${user.city} matches "${[query, cuisine].filter(Boolean).join(", ")}".`,
+    dishes.length > 0 && `Safe dishes with a similar name: ${list(dishes.map((d) => `${d.name} (${d.dish_id})`))}.`,
+    restaurants.length > 0 && `Restaurants with a similar name: ${list(restaurants)}.`,
+    `Cuisines here: ${list(rows.map((row) => row.cuisine).sort())}.`,
+    "The words are only compared with names, so leave out words like light or dinner.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** There are such dishes, but the user's rules or wishes removed them all. Says which rule, and what comes closest. */
+function allRemoved(matches: CatalogRow[], user: User, eater: Eater, filters: SearchFilters): string {
+  const reasons = oneOfEach(matches).flatMap((row) => dishViolations(row, eater).slice(0, 1).map((v) => v.message));
+  const eta = (row: CatalogRow) => row.prep_minutes + travelMinutes(row, user);
+  const distance = (row: CatalogRow) => (filters.max_price === undefined ? eta(row) : row.price);
+  const [closest] = matches.filter((row) => isSafe(row, eater)).sort((a, b) => distance(a) - distance(b));
+  return [
+    `${matches.length} dishes match, but none can be offered.`,
+    ...reasons.slice(0, EXAMPLES),
+    closest
+      ? `The closest that is safe and open: ${closest.name} (${closest.dish_id}) at ${closest.restaurant_name}, Rs ${closest.price}, about ${eta(closest)} minutes.`
+      : reasons.length === 0 && "Every restaurant that has them is closed.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** The full menu. Dishes the user must not have are shown but marked, with the reason. */
@@ -230,16 +270,21 @@ export async function getMenu(
 
 const EXAMPLES = 3;
 
-/** Text matches first, then the best rated. "Masala Dosa (Large)" adds nothing after "Masala Dosa". */
-function examples(rows: CatalogRow[], queryWords: string[]) {
-  const matches = (row: CatalogRow) => Number(textRank(row, queryWords) === 1);
-  const best = [...rows].sort((a, b) => matches(b) - matches(a) || b.dish_rating - a.dish_rating);
+/** Keeps the first row of each dish. "Masala Dosa (Large)" adds nothing after "Masala Dosa". */
+function oneOfEach(rows: CatalogRow[]): CatalogRow[] {
   const byBaseName = new Map<string, CatalogRow>();
-  for (const row of best) {
+  for (const row of rows) {
     const baseName = row.name.replace(/ \(.*\)$/, "");
     if (!byBaseName.has(baseName)) byBaseName.set(baseName, row);
   }
-  return [...byBaseName.values()].slice(0, EXAMPLES).map(({ dish_id, name, price }) => ({ dish_id, name, price }));
+  return [...byBaseName.values()];
+}
+
+/** Text matches first, then the best rated. */
+function examples(rows: CatalogRow[], queryWords: string[]) {
+  const matches = (row: CatalogRow) => Number(textRank(row, queryWords) === 1);
+  const best = [...rows].sort((a, b) => matches(b) - matches(a) || b.dish_rating - a.dish_rating);
+  return oneOfEach(best).slice(0, EXAMPLES).map(({ dish_id, name, price }) => ({ dish_id, name, price }));
 }
 
 /**

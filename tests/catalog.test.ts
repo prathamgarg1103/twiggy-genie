@@ -52,6 +52,41 @@ describe("search", () => {
     expect(result.restaurants).toEqual([]);
     expect(result.filtered_out.allergens).toBeGreaterThan(0);
   });
+  describe("when nothing is found, the note says why", () => {
+    const noteFor = async (user: Parameters<typeof makeUser>[1], filters: SearchFilters) => {
+      const result = await searchRestaurants(db, await makeUser(db, user), filters);
+      expect(result.restaurants).toEqual([]);
+      return result.note!;
+    };
+
+    it("names restaurants that sound alike (sample intent 6)", async () => {
+      const note = await noteFor({ city: "Bengaluru" }, { query: "Spice House 7" });
+      expect(note).toContain('Nothing in Bengaluru matches "Spice House 7".');
+      expect(note).toContain("Spice Kitchen 79 (R079)");
+      expect(note).not.toContain("Dosa Junction 7");
+    });
+    it("lists the cuisines of a city that lacks the one asked for", async () => {
+      const note = await noteFor({ city: "Hyderabad" }, { cuisine: "Chinese" });
+      expect(note).toMatch(/Cuisines here: Biryani, .*South Indian/);
+      expect(note).not.toMatch(/Cuisines here:.*Chinese/);
+    });
+    it("offers safe dishes with a similar name (sample intent 5)", async () => {
+      const note = await noteFor({ city: "Pune", diet: "veg", allergens: ["dairy"] }, { query: "chicken biryani" });
+      expect(note).not.toContain("Safe dishes");
+      expect(await noteFor({ city: "Pune", diet: "veg" }, { query: "paneer biryani" })).toMatch(/Safe dishes .*Paneer/);
+    });
+    it("gives the reason when a rule removed the dish (sample intent 12)", async () => {
+      const note = await noteFor({ city: "Chennai", allergens: ["egg"] }, { query: "egg fried rice" });
+      expect(note).toMatch(/^\d+ dishes match, but none can be offered\. Egg Fried Rice.* contains egg/);
+    });
+    it("offers the closest safe dish when only the price was too low", async () => {
+      const note = await noteFor({ city: "Bengaluru", diet: "veg" }, { query: "masala dosa", max_price: 50 });
+      expect(note).toMatch(/The closest that is safe and open: .*Dosa.*, Rs \d+, about \d+ minutes\./);
+    });
+    it("stays silent when there is a result", async () => {
+      expect((await searchRestaurants(db, await makeUser(db), {})).note).toBeUndefined();
+    });
+  });
   it("shows a full menu with blocked dishes marked", async () => {
     const menu = await getMenu(db, await makeUser(db, { diet: "jain" }), "R001");
     expect(menu.dishes).toHaveLength(25);

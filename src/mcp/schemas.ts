@@ -132,7 +132,8 @@ export const searchOutput = {
       eta: z.number(),
       other_filters: z.number(),
     })
-    .describe("How many of those dishes each rule removed. Use it to explain an empty result."),
+    .describe("How many of those dishes each rule removed."),
+  note: z.string().optional().describe("Only when nothing was found: why, and what comes closest."),
 };
 
 export const menuOutput = {

@@ -76,6 +76,7 @@ function Readable({ part }: { part: ToolPart }) {
   if (part.state !== "output-available" || isRefusal(part.output)) return null;
   switch (part.type) {
     case "tool-search_restaurants":
+      if (part.output.note) return <p>{part.output.note}</p>;
       return part.output.restaurants.map((place) => (
         <div key={place.restaurant_id}>
           <p className={css.place}>
