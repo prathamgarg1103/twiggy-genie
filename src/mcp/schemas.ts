@@ -53,7 +53,7 @@ export const addToCartInput = {
 };
 
 export const updateCartInput = {
-  dish_id: z.string(),
+  dish_id: z.string().describe("Dish id from view_cart."),
   quantity: z.number().int().min(0).max(50).describe("The new quantity. 0 removes the dish."),
 };
 
@@ -73,7 +73,9 @@ export const orderIdInput = { order_id: z.string().describe("The id from place_o
 export const placeInput = {
   confirmation_id: z
     .string()
-    .describe("The id from preview_order, or the newer one returned with RECONFIRMATION_REQUIRED."),
+    .describe(
+      "The newest confirmation_id: from preview_order or, after RECONFIRMATION_REQUIRED, from that answer. Older ids stop working.",
+    ),
 };
 
 export const addAllergyInput = {
