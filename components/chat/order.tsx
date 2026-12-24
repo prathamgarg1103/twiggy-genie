@@ -58,7 +58,8 @@ function Stub(props: { id: string; expires_at: string; label: string; context: O
   const { id, context } = props;
   const isPending = context.pending?.id === id;
   const settled = useSettled(isPending ? id : undefined);
-  const secondsLeft = now === null ? null : Math.ceil((Date.parse(props.expires_at) - now) / 1000);
+  // The clocks of server and user can differ by a few seconds, and 10:05 of 10 minutes would look odd.
+  const secondsLeft = now === null ? null : Math.min(600, Math.ceil((Date.parse(props.expires_at) - now) / 1000));
   const tornOff = whyTornOff(id, secondsLeft, context);
   if (tornOff !== null) return <p className={css.tornOff}>{tornOff}</p>;
   return (

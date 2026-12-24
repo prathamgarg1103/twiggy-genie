@@ -50,7 +50,7 @@ export function Working() {
 }
 
 function Refused({ part }: { part: ToolPart }) {
-  if (part.state === "output-error") return <p className={css.refused}>{part.errorText}</p>;
+  // A call the model got wrong is marked in the ticket. It then tries again by itself, so there is nothing to tell the user.
   if (part.state !== "output-available" || !isRefusal(part.output)) return null;
   if (breaksARule(part.output)) return <RefusalStamp refusal={part.output} />;
   return <p className={css.refused}>{part.output.error.message}</p>;
