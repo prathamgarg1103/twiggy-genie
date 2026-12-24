@@ -42,7 +42,7 @@ export function Scene({
               <SteelPlate />
               <Food dishes={drawings(seat.name)} />
             </div>
-            <NameCard seat={seat} showAmount />
+            <NameCard seat={seat} showAmount={seat.amount > 0} />
           </section>
         ))}
 
@@ -67,7 +67,7 @@ export function Scene({
               </div>
             )}
           </div>
-          <NameCard seat={you} showAmount={others.length > 0} />
+          <NameCard seat={you} showAmount={others.length > 0 && you.amount > 0} />
         </section>
       </div>
     </div>

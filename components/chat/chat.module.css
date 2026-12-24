@@ -281,6 +281,10 @@
   text-decoration: underline 2px;
   text-underline-offset: 5px;
 }
+/* One word in the font of the device. Our own Hindi letters are a 700 KB download, so they wait for a Hindi reply. */
+.settings button[lang="hi"] {
+  font-family: "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+}
 .settings label {
   display: flex;
   align-items: center;

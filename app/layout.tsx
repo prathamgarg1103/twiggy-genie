@@ -3,10 +3,13 @@ import { Anek_Devanagari, Sometype_Mono, Yatra_One } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
+// `subsets` is what every visitor downloads first. "latin-ext" has the rupee sign. The Devanagari letters
+// are 700 KB, so the browser fetches them by itself only when there is Hindi on the screen.
+
 /** Lettering from hand-painted Mumbai signs. Headings only. */
-const sign = Yatra_One({ weight: "400", subsets: ["latin", "devanagari"], variable: "--font-sign" });
+const sign = Yatra_One({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-sign" });
 /** Covers Latin and Devanagari, so replies in Hindi match the rest. */
-const ui = Anek_Devanagari({ axes: ["wdth"], subsets: ["latin", "devanagari"], variable: "--font-ui" });
+const ui = Anek_Devanagari({ axes: ["wdth"], subsets: ["latin", "latin-ext"], variable: "--font-ui" });
 /** For the bill and the kitchen tickets. */
 const bill = Sometype_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-bill" });
 

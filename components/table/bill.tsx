@@ -7,11 +7,13 @@ import type { CartView, OrderView } from "@/src/mcp/schemas";
 import css from "./bill.module.css";
 import { breaksRule, eaterOf, EVERYONE, explain, keyOf, useArrivals, type Dish } from "./dishes";
 
-/** Lines under the name of the person who eats them. Alone there are no names, just lines. */
+/** Lines under the name of the person who eats them, yours first. Alone there are no names, just lines. */
 function byEater<D extends Dish>(dishes: D[], you: Seat): { eater: string; title: string | null; dishes: D[] }[] {
   const eaters = [...new Set(dishes.map((dish) => eaterOf(dish, you)))];
   const shared = eaters.includes(EVERYONE);
-  const people = eaters.filter((eater) => eater !== EVERYONE);
+  const people = eaters
+    .filter((eater) => eater !== EVERYONE)
+    .sort((a, b) => Number(b === you.name) - Number(a === you.name));
   return [...people, ...(shared ? [EVERYONE] : [])].map((eater) => ({
     eater,
     title: eaters.length === 1 && eater === you.name ? null : eater === EVERYONE ? "To share" : eater,
