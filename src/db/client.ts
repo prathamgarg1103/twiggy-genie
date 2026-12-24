@@ -1,4 +1,5 @@
 import { PGlite, type Transaction } from "@electric-sql/pglite";
+import { attachDatabasePool } from "@vercel/functions";
 import pg from "pg";
 
 /** The only database surface the services see. Same SQL on Neon, locally and in tests. */
@@ -31,9 +32,22 @@ export function pgliteDb(lite: PGlite): Db {
 }
 
 export function postgresDb(connectionString: string): Db {
-  const pool = new pg.Pool({ connectionString, max: 5 });
+  const pool = new pg.Pool({
+    connectionString,
+    max: 5,
+    // When all five are busy, fail with an error instead of waiting forever.
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 5_000,
+  });
   // An idle connection dropped by the server must not crash the process.
   pool.on("error", (error) => console.error("Idle Postgres connection failed:", error.message));
+  // Vercel pauses an instance between requests. This keeps it awake until idle connections are closed,
+  // so the next request does not get a dead one. Anywhere else it does nothing.
+  attachDatabasePool(pool);
+  return poolDb(pool);
+}
+
+export function poolDb(pool: pg.Pool): Db {
   const inside = (client: pg.PoolClient): Db => ({
     query: async <T>(sql: string, params: unknown[] = []) => (await client.query(sql, params)).rows as T[],
     script: async (sql) => void (await client.query(sql)),
@@ -45,16 +59,24 @@ export function postgresDb(connectionString: string): Db {
     script: async (sql) => void (await pool.query(sql)),
     tx: async <T>(fn: (db: Db) => Promise<T>) => {
       const client = await pool.connect();
+      let broken: Error | undefined;
+      // Without a listener, losing the connection here would crash the whole process.
+      const onError = (error: Error) => void (broken = error);
+      client.on("error", onError);
       try {
-        await client.query("BEGIN");
+        // A row someone else has locked is worth a short wait, not one of the five connections for good.
+        await client.query("BEGIN; SET LOCAL lock_timeout = '5s'");
         const result = await fn(inside(client));
         await client.query("COMMIT");
         return result;
       } catch (error) {
-        await client.query("ROLLBACK");
+        // The caller needs the first error, so a failed rollback only marks the connection as broken.
+        if (!broken) await client.query("ROLLBACK").catch(onError);
         throw error;
       } finally {
-        client.release();
+        client.off("error", onError);
+        // Given an error, the pool throws this connection away instead of handing it out again.
+        client.release(broken);
       }
     },
     close: () => pool.end(),

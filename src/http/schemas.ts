@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { AppError } from "../domain/errors";
 import { CITY_NAMES } from "../domain/geo";
 import { DIETS } from "../domain/rules";
+import { searchInput, type SearchFilters } from "../mcp/schemas";
 
 const CITY_ALIASES: Record<string, string> = {
   bangalore: "Bengaluru",
@@ -62,3 +64,22 @@ export const signupBody = profileBody.extend({
   email: z.email().max(254),
   password: z.string().min(8, "Use at least 8 characters.").max(200),
 });
+
+const isNumber = new Set(["max_price", "min_rating", "max_eta_minutes", "min_spice", "max_spice", "limit"]);
+const isBoolean = new Set(["veg_only", "include_closed"]);
+
+/** Query strings are all text, so convert them before the shared schema checks them. */
+export function searchParams(params: URLSearchParams): SearchFilters {
+  const parsed: Record<string, unknown> = {};
+  for (const key of new Set(params.keys())) {
+    const values = params.getAll(key);
+    const value = values[0]!;
+    if (key === "exclude_allergens") parsed[key] = values.flatMap((v) => v.split(","));
+    else if (values.length > 1) throw new AppError("INVALID_INPUT", `Send ${key} only once.`);
+    // Number("") is 0, which would turn an empty max_price into "nothing matches".
+    else if (isNumber.has(key)) parsed[key] = value.trim() === "" ? value : Number(value);
+    else if (isBoolean.has(key)) parsed[key] = value === "true" ? true : value === "false" ? false : value;
+    else parsed[key] = value;
+  }
+  return z.strictObject(searchInput).parse(parsed);
+}

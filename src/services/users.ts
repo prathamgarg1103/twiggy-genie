@@ -75,13 +75,40 @@ export async function signUp(db: Db, email: string, password: string, profile: P
 /** Compared against when the email is unknown, so timing does not reveal who has an account. */
 const DUMMY_HASH = `${"00".repeat(16)}:${"00".repeat(64)}`;
 
-export async function logIn(db: Db, email: string, password: string): Promise<User> {
+const MAX_FAILURES = 10;
+const FAILURE_MINUTES = 15;
+
+/**
+ * Counts this try as a failure before the password is checked, and a correct password
+ * clears the count. Counting afterwards would let many guesses sent at once all slip through.
+ */
+async function countLoginTry(db: Db, email: string): Promise<void> {
+  await db.query(`DELETE FROM login_failures WHERE at <= now() - make_interval(mins => $1)`, [FAILURE_MINUTES]);
+  await db.tx(async (tx) => {
+    // Tries for the same email take turns here.
+    await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [email]);
+    const counted = await tx.query(
+      `INSERT INTO login_failures (email)
+       SELECT $1 WHERE (SELECT count(*) FROM login_failures WHERE email = $1) < $2
+       RETURNING email`,
+      [email, MAX_FAILURES],
+    );
+    if (counted.length === 0) {
+      throw new AppError("TOO_MANY_ATTEMPTS", `Too many wrong passwords. Try again in ${FAILURE_MINUTES} minutes.`);
+    }
+  });
+}
+
+export async function logIn(db: Db, typedEmail: string, password: string): Promise<User> {
+  const email = typedEmail.toLowerCase();
+  await countLoginTry(db, email);
   const [row] = await db.query<User & { password_hash: string }>(
     `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = $1`,
-    [email.toLowerCase()],
+    [email],
   );
   const ok = await passwordMatches(password, row?.password_hash ?? DUMMY_HASH);
   if (!row || !ok) throw new AppError("UNAUTHENTICATED", "Wrong email or password.");
+  await db.query(`DELETE FROM login_failures WHERE email = $1`, [email]);
   const { password_hash: _, ...user } = row;
   return user;
 }
@@ -99,6 +126,14 @@ export async function createEvalUser(
 }
 
 export async function updateProfile(db: Db, userId: string, profile: ProfileInput): Promise<User> {
+  const [sameName] = await db.query(
+    `SELECT 1 FROM users me
+     JOIN dining_tables t ON t.id = me.table_id AND t.closed_at IS NULL
+     JOIN users other ON other.table_id = t.id AND other.id <> me.id
+     WHERE me.id = $1 AND lower(other.name) = lower($2)`,
+    [userId, profile.name],
+  );
+  if (sameName) throw new AppError("NAME_TAKEN", `Someone at your table is already called ${profile.name}.`);
   const { lat, lng } = CITIES[profile.city];
   const [user] = await db.query<User>(
     `UPDATE users SET name = $2, diet = $3, allergens = $4, city = $5, address = $6, lat = $7, lng = $8, budget = $9
@@ -137,12 +172,31 @@ export async function userForToken(db: Db, token: string | null): Promise<User> 
   return user;
 }
 
+/** Disconnects every agent this user has connected. Logins stay valid. */
+export async function revokeMcpTokens(db: Db, userId: string): Promise<void> {
+  await db.query(`DELETE FROM tokens WHERE user_id = $1 AND kind = 'mcp'`, [userId]);
+}
+
+/** Refuses tokens made for agents, so an agent tricked by injected text cannot edit the rules it must obey. */
+export async function requireSession(db: Db, token: string | null): Promise<void> {
+  const [session] = token
+    ? await db.query(`SELECT 1 FROM tokens WHERE token_hash = $1 AND kind = 'session'`, [sha256(token)])
+    : [];
+  if (!session) throw new AppError("FORBIDDEN", "Only you can do this, signed in on the website. An agent cannot.");
+}
+
 /**
  * Re-reads the user and locks the row until the transaction ends. Cart and order
  * changes for one user therefore run one at a time, on the current profile.
+ *
+ * NO KEY, because inserting a cart row for a guest takes a key lock on that guest's row.
+ * A plain FOR UPDATE would block it, and a host and a guest could wait for each other forever.
  */
 export async function lockUser(tx: Db, userId: string): Promise<User> {
-  const [user] = await tx.query<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+  const [user] = await tx.query<User>(
+    `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 FOR NO KEY UPDATE`,
+    [userId],
+  );
   if (!user) throw new AppError("NOT_FOUND", "User not found.");
   return user;
 }
