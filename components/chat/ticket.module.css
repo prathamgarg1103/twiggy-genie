@@ -1,0 +1,159 @@
+/* The yellow kitchen copy. */
+.ticket {
+  max-width: 540px;
+  padding: 10px 14px 6px;
+  border-top: 7px solid var(--marigold-deep);
+  background: var(--ticket);
+  box-shadow: var(--shadow-paper);
+  font: 400 15px/1.4 var(--bill);
+}
+.title {
+  padding-bottom: 7px;
+  border-bottom: 1.5px dashed var(--ink-soft);
+  font-weight: 700;
+}
+.line + .line {
+  border-top: 1px solid rgb(27 36 34 / 0.14);
+}
+.line > button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.line > button:hover:not(:disabled) .what {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.what {
+  overflow-wrap: anywhere;
+}
+.what code {
+  display: inline-block;
+  color: var(--ink-soft);
+  font: 400 14px/1.4 var(--bill);
+  letter-spacing: -0.03em;
+}
+.result {
+  font-weight: 700;
+  text-align: right;
+}
+.line[data-outcome="refused"] .result,
+.line[data-outcome="failed"] .result {
+  color: var(--stamp);
+}
+.tick {
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--veg);
+  stroke-width: 2.4;
+}
+.line[data-outcome="running"] .tick {
+  stroke: var(--ink-soft);
+  stroke-width: 1.6;
+}
+.line[data-outcome="refused"] .tick,
+.line[data-outcome="failed"] .tick {
+  stroke: var(--stamp);
+}
+
+.opened {
+  display: grid;
+  gap: 12px;
+  padding: 2px 0 10px 25px;
+}
+.call {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.place {
+  font-weight: 700;
+}
+.dish {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto 4.5ch;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+}
+.dish svg {
+  align-self: center;
+}
+.dish span:nth-of-type(2) {
+  color: var(--ink-soft);
+}
+.dish span:last-child {
+  text-align: right;
+}
+.raw {
+  justify-self: start;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.call pre {
+  max-height: 280px;
+  margin: 0;
+  overflow: auto;
+  padding: 10px;
+  background: #fff;
+  font: 400 14px/1.4 var(--bill);
+  white-space: pre-wrap;
+}
+
+/* The refused dish, with a rubber stamp across it. */
+.refusal {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+}
+.refusedDish {
+  grid-row: span 2;
+  line-height: 0;
+}
+.stamp {
+  z-index: 1;
+  justify-self: start;
+  margin: 4px 0 8px -44px;
+  padding: 3px 13px 0;
+  border: 4px double var(--stamp);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.82);
+  color: var(--stamp);
+  font: 800 26px/1.25 var(--ui);
+  font-stretch: 80%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  rotate: -5deg;
+  /* Uneven ink: noise that leaves small gaps where the rubber did not touch. */
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .4' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 0 0 0 4.9'/%3E%3C/filter%3E%3Crect width='260' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: hit 200ms cubic-bezier(0.3, 0, 0.9, 0.6) backwards;
+}
+@keyframes hit {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+@container (max-width: 380px) {
+  .stamp {
+    padding-inline: 9px;
+    font-size: 22px;
+  }
+}
