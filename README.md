@@ -1,0 +1,132 @@
+# Twiggy Genie
+
+**You write the rules.** Order food by chatting, in English, Hindi or Hinglish. Tell Genie your diet, your allergies and your
+budget once. Every dish is checked against them by code before it can reach your plate, and nothing is ordered until you say yes.
+
+Bring friends: **one table, everyone's rules.** Each friend joins from a link with their own diet and allergies. Genie orders
+one meal for all of you, and every plate is checked against the person sitting behind it.
+
+It works in the browser, and from Claude, Cursor or any other MCP client with the same account, rules and cart.
+
+- **Live:** not deployed yet
+- **Test logins:** `asha@example.com` and `aarav@example.com`, password `rules-on-the-wall`. Asha is vegetarian, avoids peanuts
+  and tree nuts, and has past orders, so you can ask for "my usual". Or press **Take a seat** to start without an account.
+- **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## Try this
+
+1. `Get me a spicy dosa under 350`, then `make it two`, then `yes`. Watch the bill, the plate and the kitchen clock.
+2. As Asha, `add the rava upma`. It contains nuts, so the kitchen refuses.
+3. `Order something nice`. Genie asks one question instead of guessing.
+4. Press the empty chair, open the link in a private window as someone Jain, then ask `Dinner for all of us from one place`.
+5. Change a dish as the friend, then say `yes` as the host. The old preview no longer counts.
+
+## Feature status
+
+| | Feature | Status |
+|---|---|---|
+| M1 | Sign up, log in, diet, allergens, address, default budget. Carts and orders belong to one user. | Done |
+| M2 | Commerce API: search filters, menus, carts, orders, status simulator, closed restaurants refuse orders | Done |
+| M3 | MCP server over Streamable HTTP, a token per user, typed inputs and outputs | Done, checked with MCP Inspector |
+| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Built, first run with real Gemini still to come |
+| M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, injected text | Done |
+| M6 | Evals: 54 orders played end to end by a scripted customer | Built, first run with real Gemini still to come |
+| G1 | Streaming replies with a readable trace of every tool call | Done |
+| G2 | "My usual" from past orders | Done |
+| G3 | Order status pushed into the chat (server-sent events) | Done |
+| Bonus | Group orders from a shared link, each friend with their own rules | Done |
+| Bonus | Hindi and Hinglish, voice in and out, suggestions by time of day | Built. Voice needs Chrome, Edge or Safari. |
+
+## Get a test token and connect an MCP client
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token":"twg_..."}
+```
+
+This creates a fresh user with those rules. Send the token as `Authorization: Bearer <token>` to `/mcp` (Streamable HTTP).
+Signed-in users make a token for their own account under **Connect Claude**.
+
+- **Claude Code:** `claude mcp add --transport http twiggy https://HOST/mcp --header "Authorization: Bearer TOKEN"`
+- **Claude Desktop and claude.ai:** Settings, Connectors, Add custom connector, paste `https://HOST/mcp`. Under Request headers
+  choose "Authorization: Bearer" and paste the token. This needs the public site, not localhost.
+- **Cursor:** in `~/.cursor/mcp.json`, add
+  `{"mcpServers":{"twiggy":{"url":"https://HOST/mcp","headers":{"Authorization":"Bearer TOKEN"}}}}`
+- **MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP and add the header
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Dishes this user can safely eat, grouped by restaurant. If there are none, it says why and what comes closest. |
+| `get_menu` | A whole menu, with the reason next to every dish the user cannot have |
+| `add_to_cart`, `update_cart_item`, `view_cart` | The cart. A dish that breaks a rule is refused. |
+| `preview_order` | The exact order and a confirmation id, valid for 10 minutes. Orders nothing. |
+| `place_order` | Needs that id. Above ₹2,000 or over budget it needs a second yes and a second id. |
+| `track_order`, `cancel_order`, `list_orders` | Status, cancelling, past orders and the user's usual |
+| `add_allergy` | Adds an allergy mentioned in conversation. No tool can remove one. |
+| `find_restaurants_for_table` | Only for the host of a shared table: places where everybody can eat |
+
+## Commerce API
+
+The same services over plain HTTP, with the login cookie or a bearer token. Errors look like
+`{"error":{"code":"ALLERGEN_CONFLICT","message":"Rava Upma contains tree nut, which Asha must avoid."}}`.
+
+| Route | |
+|---|---|
+| `POST /api/auth/signup`, `login`, `guest`, `logout` | Start or end a session |
+| `GET, PUT /api/me` · `POST, DELETE /api/me/mcp-token` | Profile and agent tokens. Only for a signed-in person, never for an agent. |
+| `GET /api/restaurants` · `GET /api/restaurants/:id/menu` | Search with `query`, `cuisine`, `veg_only`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `sort_by` |
+| `GET, POST, PATCH /api/cart` | Read, add, set a quantity |
+| `POST /api/orders/preview` · `GET, POST /api/orders` | Preview, place, list |
+| `GET /api/orders/:id` · `/events` · `POST /api/orders/:id/cancel` | Track, watch live, cancel |
+| `GET, POST, DELETE /api/table` · `GET, POST /api/invites/:code` | Open, see and leave a shared table, join one |
+| `POST /api/eval/token` | A fresh test user and its token |
+
+## Run it yourself
+
+Needs Node.js 22 or newer.
+
+```bash
+npm install
+cp .env.example .env     # add a Gemini key; everything except the chat works without it
+npm run db:seed          # creates the tables, loads the dataset and resets the two test logins
+npm run dev              # http://localhost:3000
+```
+
+Without `DATABASE_URL` the app uses an embedded Postgres in `.pglite/`, so there is nothing else to install. Only one program can
+open it at a time: stop the app before you seed again.
+
+```bash
+npm test                 # 224 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
+npm run typecheck
+npm run eval             # Genie on 54 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
+npx tsx scripts/smoke.ts https://HOST    # orders a meal through a running server with the official MCP client
+```
+
+## Evals
+
+`npm run eval` plays 54 orders from the first message to the placed order: the 40 intents of the dataset and 14 of our own for
+changes, Hindi and Hinglish, shared tables, budgets and injected text.
+
+- A scripted customer says yes only when the cart in the database matches the wish. Otherwise it answers one question and stops.
+- Scores come from the database and the tool results, not from what the model claims.
+- The scorer has its own copy of the diet and allergy rules. If it shared the app's code, it would share its bugs.
+- 17 of the 40 dataset intents cannot be met, for example paneer biryani in Pune. There the right result is an honest answer and no
+  order.
+- A provider that is over its quota counts as "not run", never as passed or failed.
+
+`npm run eval -- --agent plain` gives a bare model all MCP tools and none of our prompt, the way a stranger's assistant would connect.
+
+**Results:** not run yet with a real model.
+
+## How AI was used
+
+Claude Code (Claude Opus 5.6) wrote most of the code, tests and documents here, on the author's instructions. The commits name it as
+co-author.
+
+| When | What |
+|---|---|
+| 23 Dec | Design, dataset import, safety rules, commerce API, MCP server. Three review agents then looked for bugs and found 34 points to fix, for example a search for "chicken biryani" that returned rolls from a place called Biryani Express. |
+| 24 Dec | One agent wrote the shared types first. Eight agents then built accounts, shared tables, Genie, evals, chat, table view, front door and drawings at the same time, each in its own files. |
+| 24 Dec | A script with two browsers used the finished app as a host and a friend. A small model, Claude Haiku, played 15 customers with only the MCP server. No rule was broken, but it needed 14 calls to learn that a restaurant does not exist. Since then, an empty search says why. |
