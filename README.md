@@ -8,7 +8,7 @@ one meal for all of you, and every plate is checked against the person sitting b
 
 It works in the browser, and from Claude, Cursor or any other MCP client with the same account, rules and cart.
 
-- **Live:** not deployed yet
+- **Live:** https://twiggy-genie-nine-bay.vercel.app
 - **Test logins:** `asha@example.com` and `aarav@example.com`, password `rules-on-the-wall`. Asha is vegetarian, avoids peanuts
   and tree nuts, and has past orders, so you can ask for "my usual". Or press **Take a seat** to start without an account.
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -40,7 +40,7 @@ It works in the browser, and from Claude, Cursor or any other MCP client with th
 ## Get a test token and connect an MCP client
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-nine-bay.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
@@ -50,11 +50,11 @@ This creates a fresh user with those rules. Send the token as `Authorization: Be
 Signed-in users make a token for their own account under **Connect Claude**. If you open a shared table later, reconnect, so that
 the assistant sees the extra tools of a host.
 
-- **Claude Code:** `claude mcp add --transport http twiggy https://HOST/mcp --header "Authorization: Bearer TOKEN"`
-- **Claude Desktop and claude.ai:** Settings, Connectors, Add custom connector, paste `https://HOST/mcp`. Under Request headers
+- **Claude Code:** `claude mcp add --transport http twiggy https://twiggy-genie-nine-bay.vercel.app/mcp --header "Authorization: Bearer TOKEN"`
+- **Claude Desktop and claude.ai:** Settings, Connectors, Add custom connector, paste `https://twiggy-genie-nine-bay.vercel.app/mcp`. Under Request headers
   choose "Authorization: Bearer" and paste the token. This needs the public site, not localhost.
 - **Cursor:** in `~/.cursor/mcp.json`, add
-  `{"mcpServers":{"twiggy":{"url":"https://HOST/mcp","headers":{"Authorization":"Bearer TOKEN"}}}}`
+  `{"mcpServers":{"twiggy":{"url":"https://twiggy-genie-nine-bay.vercel.app/mcp","headers":{"Authorization":"Bearer TOKEN"}}}}`
 - **MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP and add the header
 
 | Tool | What it does |
@@ -102,7 +102,7 @@ open it at a time: stop the app before you seed again.
 npm test                 # 246 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
 npm run typecheck
 npm run eval             # Genie on 54 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
-npx tsx scripts/smoke.ts https://HOST    # orders a meal through a running server with the official MCP client
+npx tsx scripts/smoke.ts https://twiggy-genie-nine-bay.vercel.app    # orders a meal through a running server with the official MCP client
 ```
 
 ## Host it
