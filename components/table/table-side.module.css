@@ -1,0 +1,64 @@
+.side {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden auto;
+}
+
+.table {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 24px 14px 0;
+}
+
+/* Narrow: the papers are not a column of their own, so the stub can stick to the bottom of the whole table. */
+.papers {
+  display: contents;
+}
+.papers > * {
+  width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+}
+.papers > [aria-label="Bill"] {
+  margin-bottom: -26px;
+}
+.papers > [aria-label="Total"] {
+  margin-bottom: 16px;
+}
+.papers > :last-child:not([aria-label="Total"]) {
+  margin-bottom: 26px;
+}
+
+@container (min-width: 720px) {
+  .table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 296px;
+    gap: 24px;
+    padding: 24px 24px 32px;
+  }
+  .papers {
+    display: block;
+    rotate: 0.6deg;
+  }
+  .table > :first-child {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+  .table > :first-child:has([data-seats="1"]) {
+    position: static;
+    align-self: center;
+  }
+  .papers > [aria-label="Bill"],
+  .papers > [aria-label="Total"],
+  .papers > :last-child:not([aria-label="Total"]) {
+    margin-bottom: 0;
+  }
+  .papers > * + [role="status"] {
+    margin-top: 28px;
+  }
+}

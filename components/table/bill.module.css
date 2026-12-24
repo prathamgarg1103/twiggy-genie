@@ -1,0 +1,232 @@
+.bill,
+.stub,
+.blank,
+.slip {
+  position: relative;
+  background: var(--paper);
+  font: 500 15px/1.4 var(--bill);
+  box-shadow: var(--shadow-paper);
+}
+.bill {
+  padding: 22px 16px 14px;
+}
+
+/* The torn edge: a row of small paper triangles hanging under the strip. */
+.ordered::after,
+.stub::after,
+.blank::after,
+.slip::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 6px;
+  background: conic-gradient(from -45deg at 50% 100%, var(--paper) 90deg, transparent 0) 0 0 / 12px 6px;
+}
+.blank,
+.slip {
+  padding: 16px;
+}
+.blank {
+  color: var(--ink-soft);
+}
+.slip {
+  font-size: 14px;
+}
+
+.restaurant {
+  font: 700 19px/1.25 var(--bill);
+  text-align: center;
+}
+.minutes {
+  text-align: center;
+}
+.group {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--steel-dark);
+}
+.group h3 {
+  overflow: hidden;
+  font: inherit;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
+  gap: 0 9px;
+  padding: 6px 0;
+}
+.line > svg {
+  margin-top: 3px;
+}
+.dish {
+  overflow-wrap: anywhere;
+}
+.price {
+  font-weight: 700;
+}
+.orderedLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.printing {
+  animation: print 200ms steps(5);
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* The buttons are 44px to touch and look smaller. */
+.stepper {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  margin: -3px 0 -5px -8px;
+}
+.stepper > span {
+  min-width: 26px;
+  font-weight: 700;
+  text-align: center;
+}
+.stepper button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 700 18px/1 var(--bill);
+}
+.stepper button::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1.5px solid var(--steel-dark);
+  border-radius: 5px;
+}
+.stepper button:hover::before {
+  border-color: var(--ink);
+}
+.stepper[aria-busy="true"] {
+  opacity: 0.6;
+}
+.brokenLine .dish {
+  color: var(--stamp);
+  text-decoration: line-through;
+}
+.error {
+  grid-column: 2 / -1;
+  color: var(--stamp);
+  font: 600 15px/1.35 var(--ui);
+}
+
+.problems {
+  margin-top: 10px;
+  padding: 8px 12px 10px;
+  border: 2.5px solid var(--stamp);
+  border-radius: 4px;
+  color: var(--stamp);
+  font: 600 15px/1.35 var(--ui);
+}
+.problems > p {
+  font: 400 19px/1.5 var(--sign);
+}
+.problems li + li {
+  margin-top: 4px;
+}
+
+.stub {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 12px;
+  border-top: 1.5px dashed var(--steel-dark);
+  line-height: 1.3;
+}
+.sum {
+  flex: 1 1 58%;
+}
+.stub button {
+  flex: none;
+  font-family: var(--ui);
+}
+@container (min-width: 720px) {
+  .stub {
+    display: grid;
+    justify-content: stretch;
+    padding-bottom: 16px;
+  }
+  .stub .total {
+    justify-content: space-between;
+  }
+  .stub .waiting {
+    max-width: none;
+  }
+}
+.total {
+  display: flex;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.ordered .total {
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--steel-dark);
+}
+.over {
+  color: var(--stamp);
+  font-weight: 700;
+}
+.waiting {
+  flex: 0 1 auto;
+  max-width: 42%;
+  font: 600 16px/1.35 var(--ui);
+}
+
+/* Two rings and thin ink, pressed on by hand. Teal for good news, red only for a cancelled order. */
+.stamp {
+  width: fit-content;
+  margin: 16px auto 14px;
+  padding: 3px 16px 0;
+  border: 3px solid var(--wall);
+  border-radius: 6px;
+  outline: 1.5px solid var(--wall);
+  outline-offset: 3px;
+  color: var(--wall);
+  font: 400 25px/1.5 var(--sign);
+  rotate: -5deg;
+}
+.stamp[data-status="CANCELLED"] {
+  border-color: var(--stamp);
+  outline-color: var(--stamp);
+  color: var(--stamp);
+}
+.stamping {
+  animation: stamp 180ms cubic-bezier(0.5, 0, 1, 1);
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.smallPrint {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

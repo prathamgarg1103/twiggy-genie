@@ -1,0 +1,101 @@
+/* The cafe floor behind the table. The chair is pushed in, so the edge of the cloth cuts it off. */
+.floor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  min-height: 72px;
+  padding: 0 14px;
+  background: var(--wall-pale);
+  color: var(--wall-deep);
+}
+.chair {
+  justify-self: center;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow: hidden;
+  padding: 8px 12px 0 6px;
+  border: 0;
+  background: transparent;
+  font-weight: 650;
+  text-align: left;
+}
+.chair svg {
+  flex: none;
+  width: 92px;
+  transition: translate 120ms;
+}
+.chair span {
+  align-self: center;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.chair:hover:not(:disabled) svg {
+  translate: 0 -4px;
+}
+.chair:focus-visible {
+  outline-offset: -3px;
+}
+.leave {
+  grid-column: 2;
+  align-self: center;
+  justify-self: end;
+  font-size: 16px;
+}
+@container (min-width: 720px) {
+  .floor {
+    grid-template-columns: minmax(0, 1fr) 296px;
+  }
+}
+
+/* The cloth hangs over the edge of the table: a hem, and its shadow on the floor behind it. */
+.cloth {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-top: 5px solid var(--cloth-deep);
+  box-shadow: 0 -5px 8px rgb(40 10 5 / 0.25);
+}
+
+.note,
+.error {
+  max-width: 460px;
+  margin: 14px 14px 0;
+  padding: 14px 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.error {
+  color: var(--stamp);
+  font-weight: 600;
+}
+.link {
+  width: 100%;
+  min-height: 44px;
+  margin: 10px 0;
+  padding: 0 10px;
+  border: 1.5px solid var(--steel-dark);
+  border-radius: 4px;
+  background: #fff;
+  font: 500 15px/1 var(--bill);
+  text-overflow: ellipsis;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.note p + .actions {
+  margin-top: 12px;
+}
+.note p {
+  text-wrap: pretty;
+}
+.note [role="status"]:not(:empty) {
+  margin-top: 8px;
+  font-weight: 600;
+}
