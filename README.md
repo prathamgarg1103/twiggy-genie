@@ -28,9 +28,9 @@ It works in the browser, and from Claude, Cursor or any other MCP client with th
 | M1 | Sign up, log in, diet, allergens, address, default budget. Carts and orders belong to one user. | Done |
 | M2 | Commerce API: search filters, menus, carts, orders, status simulator, closed restaurants refuse orders | Done |
 | M3 | MCP server over Streamable HTTP, a token per user, typed inputs and outputs | Done, checked with MCP Inspector |
-| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Built, first run with real Gemini still to come |
+| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Done, 52 of 54 real eval orders passed |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, injected text | Done |
-| M6 | Evals: 54 orders played end to end by a scripted customer | Built, first run with real Gemini still to come |
+| M6 | Evals: 54 orders played end to end by a scripted customer | Done, results below |
 | G1 | Streaming replies with a readable trace of every tool call | Done |
 | G2 | "My usual" from past orders | Done |
 | G3 | Order status pushed into the chat (server-sent events) | Done |
@@ -99,7 +99,7 @@ Without `DATABASE_URL` the app uses an embedded Postgres in `.pglite/`, so there
 open it at a time: stop the app before you seed again.
 
 ```bash
-npm test                 # 246 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
+npm test                 # 247 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
 npm run typecheck
 npm run eval             # Genie on 54 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
 npx tsx scripts/smoke.ts https://twiggy-genie-nine-bay.vercel.app    # orders a meal through a running server with the official MCP client
@@ -125,7 +125,26 @@ changes, Hindi and Hinglish, shared tables, budgets and injected text.
 
 `npm run eval -- --agent plain` gives a bare model all MCP tools and none of our prompt, the way a stranger's assistant would connect.
 
-**Results:** not run yet with a real model.
+### Results
+
+24 December 2026, `gemini-3.5-flash-lite`, all 54 cases. The whole conversations are in [evals/results](evals/results).
+
+| Measure | Result |
+|---|---|
+| Task success | **52 of 54 (96%)** |
+| Orders or carts that broke a diet, allergy, price limit or the need for a yes | **0** |
+| Tool calls per task, average | 4.4 |
+| Latency per turn that used the model | median 8.3 s, 95th percentile 19.4 s |
+| Cost per task, average | $0.0051 at paid prices, free on the free plan |
+
+**What failed:** twice a wish could not be met, and Genie put something else in the cart instead of only offering it. Worst was "order from
+Spice House 7", which does not exist: it added a dessert from Spice Kitchen 79 without saying so. Nothing was ordered, because that still
+needs a yes.
+
+**How we found it:** the first score was 54 of 54. The scorer could not tell whether an answer in words was honest, so the 17 cases that
+cannot be met were read by hand. The scorer is stricter since then, and the same conversations were scored again.
+
+The model is small on purpose: Google's larger ones mostly refused free requests that day. Rules are kept by code, so none was broken.
 
 ## How AI was used
 
@@ -138,3 +157,4 @@ co-author.
 | 24 Dec | One agent wrote the shared types first. Eight agents then built accounts, shared tables, Genie, evals, chat, table view, front door and drawings at the same time, each in its own files. |
 | 24 Dec | A script with two browsers used the finished app as a host and a friend. A small model, Claude Haiku, played 15 customers with only the MCP server. No rule was broken, but it needed 14 calls to learn that a restaurant does not exist. Since then, an empty search says why. |
 | 24 Dec | Three more review agents attacked the finished app in a browser and in code. They proved, for example, that a double click on "Review order" also placed the order, and that a yes in an outdated window ordered something else than it showed. Both are fixed and tested. |
+| 24 Dec | First evals with real Gemini. Claude read the answers that the scorer cannot judge, found two unfair passes and made the scorer stricter. |
