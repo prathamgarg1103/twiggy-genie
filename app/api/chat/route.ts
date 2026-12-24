@@ -12,7 +12,7 @@ export const maxDuration = 60;
  * Only the new text, and which preview is on the screen. The history comes from the database, so nobody
  * can forge a tool result or a preview.
  */
-const chatBody = z.object({ text: z.string().trim().min(1).max(500), seen: z.string().nullable().default(null) });
+const chatBody = z.object({ text: z.string().trim().min(1).max(500, "Keep it under 500 characters."), seen: z.string().nullable().default(null) });
 
 export const GET = userRoute(async ({ db, user }) => Response.json({ messages: await loadMessages(db, user.id) }));
 

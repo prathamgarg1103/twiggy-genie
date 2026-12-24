@@ -13,6 +13,8 @@ export interface Phrases {
   changed: string;
   expired: string;
   invalid: string;
+  /** The same, but there is nothing left to preview. */
+  nothingLeft: string;
   /** Why there is a second question. */
   above2000(total: string): string;
   overBudget(budget: string, total: string): string;
@@ -31,9 +33,11 @@ export const PHRASES: Record<Language, Phrases> = {
     ask: (total) => `That comes to ${total}. Shall I place the order?`,
     placed: (place, minutes) => `Your order is placed. ${place} should reach you in about ${minutes} minutes.`,
     alreadyPlaced: "That order is already placed. It was not ordered twice.",
-    changed: "The order changed after you saw it, so nothing was ordered. Here it is as it stands now.",
-    expired: "That was more than 10 minutes ago, so nothing was ordered. Here is the order again.",
-    invalid: "That preview is no longer valid, so nothing was ordered. Here is the order again.",
+    changed: "The order changed after you saw it, so this yes ordered nothing. Here it is as it stands now.",
+    expired: "That was more than 10 minutes ago, so this yes ordered nothing. Here is the order again.",
+    invalid: "That preview is no longer valid, so this yes ordered nothing. Here is the order again.",
+    nothingLeft:
+      "That preview is no longer valid and the cart is empty, so this yes ordered nothing. If you ordered somewhere else, ask me where the order is.",
     above2000: (total) => `The total is ${total}, which is above ₹2,000.`,
     overBudget: (budget, total) => `Your usual budget is ${budget}, and this is ${total}.`,
     shareOverBudget: "Someone's share is above their own budget.",
@@ -48,9 +52,11 @@ export const PHRASES: Record<Language, Phrases> = {
     ask: (total) => `Total ${total} hua. Order kar doon?`,
     placed: (place, minutes) => `Order ho gaya. ${place} se khana kareeb ${minutes} minute mein aa jayega.`,
     alreadyPlaced: "Yeh order pehle hi ho chuka hai. Do baar nahi hua.",
-    changed: "Aapke dekhne ke baad order badal gaya, isliye kuch order nahi hua. Ab yeh aisa hai.",
-    expired: "Use 10 minute se zyada ho gaye, isliye kuch order nahi hua. Order phir se dekh lijiye.",
-    invalid: "Woh preview ab valid nahi hai, isliye kuch order nahi hua. Order phir se dekh lijiye.",
+    changed: "Aapke dekhne ke baad order badal gaya, isliye is haan se kuch order nahi hua. Ab yeh aisa hai.",
+    expired: "Use 10 minute se zyada ho gaye, isliye is haan se kuch order nahi hua. Order phir se dekh lijiye.",
+    invalid: "Woh preview ab valid nahi hai, isliye is haan se kuch order nahi hua. Order phir se dekh lijiye.",
+    nothingLeft:
+      "Woh preview ab valid nahi hai aur cart khaali hai, isliye is haan se kuch order nahi hua. Kahin aur se order kiya hai to puchhiye ki order kahan hai.",
     above2000: (total) => `Total ${total} hai, yaani ₹2,000 se zyada.`,
     overBudget: (budget, total) => `Aapka budget ${budget} hai, aur yeh ${total} ka hai.`,
     shareOverBudget: "Kisi ka hissa unke apne budget se zyada hai.",
@@ -65,9 +71,11 @@ export const PHRASES: Record<Language, Phrases> = {
     ask: (total) => `कुल ${total} हुए। ऑर्डर कर दूँ?`,
     placed: (place, minutes) => `ऑर्डर हो गया। ${place} से खाना करीब ${minutes} मिनट में आ जाएगा।`,
     alreadyPlaced: "यह ऑर्डर पहले ही हो चुका है। दो बार नहीं हुआ।",
-    changed: "आपके देखने के बाद ऑर्डर बदल गया, इसलिए कुछ ऑर्डर नहीं हुआ। अब यह ऐसा है।",
-    expired: "उसे 10 मिनट से ज़्यादा हो गए, इसलिए कुछ ऑर्डर नहीं हुआ। ऑर्डर फिर से देख लीजिए।",
-    invalid: "वह प्रीव्यू अब मान्य नहीं है, इसलिए कुछ ऑर्डर नहीं हुआ। ऑर्डर फिर से देख लीजिए।",
+    changed: "आपके देखने के बाद ऑर्डर बदल गया, इसलिए इस हाँ से कुछ ऑर्डर नहीं हुआ। अब यह ऐसा है।",
+    expired: "उसे 10 मिनट से ज़्यादा हो गए, इसलिए इस हाँ से कुछ ऑर्डर नहीं हुआ। ऑर्डर फिर से देख लीजिए।",
+    invalid: "वह प्रीव्यू अब मान्य नहीं है, इसलिए इस हाँ से कुछ ऑर्डर नहीं हुआ। ऑर्डर फिर से देख लीजिए।",
+    nothingLeft:
+      "वह प्रीव्यू अब मान्य नहीं है और कार्ट खाली है, इसलिए इस हाँ से कुछ ऑर्डर नहीं हुआ। कहीं और से ऑर्डर किया है तो पूछिए कि ऑर्डर कहाँ है।",
     above2000: (total) => `कुल ${total} है, यानी ₹2,000 से ज़्यादा।`,
     overBudget: (budget, total) => `आपका बजट ${budget} है, और यह ${total} का है।`,
     shareOverBudget: "किसी का हिस्सा उनके अपने बजट से ज़्यादा है।",

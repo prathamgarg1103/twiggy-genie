@@ -8,6 +8,7 @@ import { genieModel } from "../src/genie/model";
 import { runTurn } from "../src/genie/turn";
 import type { GenieMessage, ToolName } from "../src/genie/types";
 import { addToCart, viewCart } from "../src/services/cart";
+import { placeOrder, previewOrder } from "../src/services/orders";
 import { joinAsGuest, openTable } from "../src/services/table";
 import { issueToken, userForToken, type User } from "../src/services/users";
 import { findDish, freshDb, makeUser } from "./helpers";
@@ -172,7 +173,7 @@ describe("only a plain yes to a live preview orders", () => {
   });
 
   it("shows the order first when the yes comes from a screen that never showed it", async () => {
-    // Stop was pressed, or the preview was made in another window. The server has it, the person has not seen it.
+    // The preview was made in another window, for example. The server has it, this person has not seen it.
     await send("add it", scripted(add(), "Added."));
     const model = scripted("must not run");
     const reply = await send("ok", model, async () => null);
@@ -181,6 +182,15 @@ describe("only a plain yes to a live preview orders", () => {
     expect(model.doStreamCalls).toHaveLength(0);
     expect(await orderCount()).toBe(0);
     await send("ok");
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("admits that the food may already be on its way when the same cart was ordered elsewhere", async () => {
+    await send("add it", scripted(add(), "Added."));
+    await placeOrder(db, user.id, (await previewOrder(db, user.id)).confirmation_id); // through Claude, say
+    const reply = await send("yes");
+    expect(tools(reply)).toEqual(["tool-place_order"]);
+    expect(words(reply)).toContain("If you ordered somewhere else");
     expect(await orderCount()).toBe(1);
   });
 
@@ -333,11 +343,19 @@ describe("history", () => {
   it("finishes and saves the turn when the browser disconnects", async () => {
     const model = scripted(add(), "Added.");
     const stream = await runTurn({ db, user, token, text: "add it", seen: null, model, modelId: "mock" });
+    // The question is there at once, so a page that is reloaded now knows that a reply is coming.
+    expect((await loadMessages(db, user.id)).map((m) => m.role)).toEqual(["user"]);
     const reader = stream.getReader();
     await reader.read();
     await reader.cancel();
     await vi.waitFor(async () => expect(await loadMessages(db, user.id)).toHaveLength(2), { timeout: 5000 });
     expect((await viewCart(db, user)).items).toHaveLength(1);
+  });
+
+  it("keeps both conversations when two windows talk at once", async () => {
+    await Promise.all([send("one", scripted("First.")), send("two", scripted("Second."))]);
+    const saved = JSON.stringify(await loadMessages(db, user.id));
+    for (const text of ["one", "two", "First.", "Second."]) expect(saved).toContain(`"${text}"`);
   });
 
   it("gives the model old words but not old tool results", async () => {

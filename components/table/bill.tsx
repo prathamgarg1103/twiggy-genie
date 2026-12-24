@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CartItem, TableSideProps } from "@/components/contract";
 import { Button, rupees, VegMark } from "@/components/ui";
+import { useSettled } from "@/components/use-settled";
 import { PREVIEW_REQUEST } from "@/src/genie/confirm";
 import type { Seat } from "@/src/http/views";
 import type { CartView, OrderView } from "@/src/mcp/schemas";
@@ -29,6 +30,7 @@ export function CartBill({ me, table, pending, busy, onSend, onQuantity }: CartB
   const you = seats.find((seat) => seat.is_you)!;
   const host = seats.find((seat) => seat.is_host)!;
   const arrivals = useArrivals(cart.items.map((item) => keyOf(item, you)));
+  const settled = useSettled(pending?.id);
 
   if (cart.items.length === 0) {
     return <p className={css.blank}>No bill yet. It starts with your first dish.</p>;
@@ -72,7 +74,7 @@ export function CartBill({ me, table, pending, busy, onSend, onQuantity }: CartB
         {!table.is_host ? (
           <p className={css.waiting}>{host.name} orders for the table.</p>
         ) : pending ? (
-          <Button disabled={busy} onClick={() => onSend("yes")}>
+          <Button disabled={busy || !settled} onClick={() => onSend("yes")}>
             Place order {rupees(pending.total)}
           </Button>
         ) : (
@@ -187,7 +189,7 @@ const STATUS: Record<OrderView["status"], string> = {
 };
 
 function howLong({ status, eta_minutes, address }: OrderView): string {
-  if (status === "CANCELLED") return "Nothing will be delivered.";
+  if (status === "CANCELLED") return "This order will not be delivered.";
   if (status === "DELIVERED") return `Delivered to ${address}.`;
   return `About ${eta_minutes} min to go, to ${address}.`;
 }

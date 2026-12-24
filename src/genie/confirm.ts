@@ -11,7 +11,9 @@ import { isRefusal, type GenieMessage } from "./types";
 export const PREVIEW_REQUEST = "Show me the order before I confirm.";
 
 /** Words that do not change what a yes means. */
-const POLITE = new Set(["please", "pls", "plz", "thanks", "thank", "you", "bhai", "yaar", "genie", "now", "then"]);
+const POLITE = new Set([
+  "please", "pls", "plz", "thanks", "thank", "you", "bhai", "yaar", "genie", "now", "then", "🙏", "😊", "🙂",
+]);
 
 /** Longest first, so "confirm it" is read as one phrase and not as "confirm" plus a stray "it". */
 const YES = [
@@ -20,16 +22,16 @@ const YES = [
   "haan", "haa", "han", "ji", "bilkul", "theek hai", "thik hai", "kar do", "kardo", "kar dijiye",
   "order kar do", "order kardo", "mangwa do", "mangwao", "laga do",
   "हाँ", "हां", "जी", "बिल्कुल", "ठीक है", "कर दो", "कर दीजिए", "ऑर्डर कर दो", "मंगवा दो",
-  "👍", "✅",
+  "👍", "👌", "✅",
 ].sort((a, b) => b.length - a.length);
 
 /**
  * True only if the whole message is made of yes phrases. "yes please, go ahead" is a yes.
- * "yes but make it two", "ok cancel it" and "yes?" are not, so they go to the model instead.
+ * "yes but make it two", "ok cancel it", "ok 👎" and "yes?" are not, so they go to the model instead.
  */
 export function isYes(text: string): boolean {
   if (text.includes("?")) return false;
-  const words = text.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+|👍|✅/gu) ?? [];
+  const words = text.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+|\p{Extended_Pictographic}/gu) ?? [];
   let rest = words.filter((word) => !POLITE.has(word)).join(" ");
   if (rest === "") return false;
   while (rest !== "") {

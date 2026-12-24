@@ -11,12 +11,17 @@ export async function loadMessages(db: Db, userId: string): Promise<GenieMessage
   return chat?.messages ?? [];
 }
 
-export async function saveMessages(db: Db, userId: string, messages: GenieMessage[]): Promise<void> {
-  await db.query(
-    `INSERT INTO chats (user_id, messages) VALUES ($1, $2)
-     ON CONFLICT (user_id) DO UPDATE SET messages = excluded.messages, updated_at = now()`,
-    [userId, JSON.stringify(messages.slice(-SAVED))],
-  );
+/** Adds to the conversation. The row stays locked meanwhile, so two open windows cannot erase each other's messages. */
+export async function addMessage(db: Db, userId: string, message: GenieMessage): Promise<void> {
+  await db.tx(async (tx) => {
+    await tx.query(`INSERT INTO chats (user_id, messages) VALUES ($1, '[]') ON CONFLICT (user_id) DO NOTHING`, [userId]);
+    await tx.query(`SELECT user_id FROM chats WHERE user_id = $1 FOR UPDATE`, [userId]);
+    const messages = [...(await loadMessages(tx, userId)), message].slice(-SAVED);
+    await tx.query(`UPDATE chats SET messages = $2, updated_at = now() WHERE user_id = $1`, [
+      userId,
+      JSON.stringify(messages),
+    ]);
+  });
 }
 
 export async function clearMessages(db: Db, userId: string): Promise<void> {

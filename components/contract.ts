@@ -19,11 +19,12 @@ export interface ChatProps {
   error: string | null;
   /** The preview a yes would place right now, or null. Only that preview may offer "Place order". */
   pending: PendingConfirmation | null;
-  /** The newest order, updated live. The order card with the same id shows it. */
-  order: OrderView | null;
+  /** The newest orders, updated live. Each order card shows the one with its id. */
+  orders: OrderView[];
   /** Sends a message exactly as if the user had typed it. */
   onSend(text: string): void;
-  onStop(): void;
+  /** Cancels without asking the model, so it also works when the model does not. */
+  onCancel(orderId: string): Promise<void>;
   /** Forgets the conversation. The cart stays. */
   onClear(): void;
 }
@@ -42,4 +43,6 @@ export interface TableSideProps {
   onInvite(): Promise<void>;
   /** A guest leaves. For the host, it closes the table for everyone. */
   onLeave(): Promise<void>;
+  /** The host frees one friend's seat. */
+  onRemoveGuest(name: string): Promise<void>;
 }

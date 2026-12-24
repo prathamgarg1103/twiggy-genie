@@ -9,7 +9,7 @@ import type { Db } from "../db/client";
 import type { CartView, OrderPreview, PlaceResult } from "../mcp/schemas";
 import type { User } from "../services/users";
 import { isYes, pendingConfirmation, PREVIEW_REQUEST } from "./confirm";
-import { loadMessages, recentMessages, saveMessages } from "./history";
+import { addMessage, loadMessages, recentMessages } from "./history";
 import { requireKey } from "./model";
 import { phrasesFor, type Phrases } from "./phrases";
 import { systemPrompt } from "./prompt";
@@ -49,7 +49,8 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
   const started = Date.now();
   const stats: TurnStats = { model: null, ms: 0, model_calls: 0, input_tokens: 0, output_tokens: 0 };
   const history = await loadMessages(db, user.id);
-  const messages: GenieMessage[] = [...history, { id: generateId(), role: "user", parts: [{ type: "text", text }] }];
+  const question: GenieMessage = { id: generateId(), role: "user", parts: [{ type: "text", text }] };
+  const messages = [...history, question];
   const shop = await connectShop(db, token);
   const phrases = phrasesFor(messages);
 
@@ -60,7 +61,7 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
   if (yes && pending.id === seen) {
     answer = (writer) => placeOrder(writer, shop, phrases, pending.id, user.table_id !== null);
   } else if (yes || (text === PREVIEW_REQUEST && shop.has("preview_order"))) {
-    // A yes without the preview on the screen: the reply was stopped, or made in another window. So show it first.
+    // A yes without the preview on the screen: the reply was made in another window, for example. So show it first.
     answer = (writer) => showPreview(writer, shop, phrases);
   } else {
     requireKey(model);
@@ -69,6 +70,8 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
     answer = (writer) => askModel(writer, shop, phrases, input, messages, cart, stats);
   }
 
+  // Saved before the answer exists, so a page that is reloaded meanwhile knows that one is coming.
+  await addMessage(db, user.id, question);
   const stream = createUIMessageStream<GenieMessage>({
     originalMessages: messages,
     generateId,
@@ -81,7 +84,7 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
       console.error(error);
       return "Something went wrong on our side. Check your cart before you try again.";
     },
-    onEnd: ({ messages: all }) => saveMessages(db, user.id, all),
+    onEnd: ({ responseMessage }) => addMessage(db, user.id, responseMessage),
   });
 
   // Reading a second copy to the end finishes and saves the turn even if the browser goes away.
@@ -127,6 +130,8 @@ async function placeOrder(
   if (isRefusal(result)) {
     const { code, message } = result.error;
     if (code in STALE) {
+      const cart = await shop.call("view_cart", {});
+      if (!isRefusal(cart) && cart.items.length === 0) return say(writer, phrases.nothingLeft);
       say(writer, phrases[STALE[code as keyof typeof STALE]]);
       await showPreview(writer, shop, phrases);
     } else {

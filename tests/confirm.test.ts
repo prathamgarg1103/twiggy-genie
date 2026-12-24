@@ -13,3 +13,8 @@ describe("isYes", () => {
     "haan lekin paneer hatao", "yes 2", "कर दो दो",
   ])("rejects %j", (text) => expect(isYes(text)).toBe(false));
 });
+
+describe("emoji", () => {
+  it.each(["👍", "👌🏽", "ok 👍", "haan ji 🙏", "yes 😊"])("%s is a yes", (text) => expect(isYes(text)).toBe(true));
+  it.each(["ok 👎", "yes ❌", "👍👎", "yes 🚫", "🙏", "🤔"])("%s is not a yes", (text) => expect(isYes(text)).toBe(false));
+});

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "../ui";
 import css from "./chat.module.css";
 import { useDictation, type SpeechLang } from "./voice";
 
@@ -7,10 +6,9 @@ interface ComposerProps {
   busy: boolean;
   lang: SpeechLang;
   onSend(text: string): void;
-  onStop(): void;
 }
 
-export function Composer({ busy, lang, onSend, onStop }: ComposerProps) {
+export function Composer({ busy, lang, onSend }: ComposerProps) {
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const voice = useDictation((words) => send(`${text} ${words}`));
@@ -47,6 +45,7 @@ export function Composer({ busy, lang, onSend, onStop }: ComposerProps) {
         <textarea
           ref={box}
           rows={1}
+          maxLength={500}
           aria-label="Message to Genie"
           placeholder={voice.listening ? "Listening" : "Ask for a dish"}
           value={shown}
@@ -68,13 +67,9 @@ export function Composer({ busy, lang, onSend, onStop }: ComposerProps) {
             <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
           </svg>
         </button>
-        {busy ? (
-          <Button onClick={onStop}>Stop</Button>
-        ) : (
-          <button type="submit" className={css.send} disabled={voice.listening || text.trim() === ""}>
-            Send
-          </button>
-        )}
+        <button type="submit" className={css.send} disabled={busy || voice.listening || text.trim() === ""}>
+          Send
+        </button>
       </form>
       {voice.supported === false && (
         <p id="no-speech" className={css.hint}>

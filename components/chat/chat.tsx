@@ -15,7 +15,7 @@ import { speak, useSaved, type SpeechLang } from "./voice";
 const NEAR_END_PX = 60;
 
 export function Chat(props: ChatProps) {
-  const { me, table, messages, status, error, pending, order, onSend, onStop, onClear } = props;
+  const { me, table, messages, status, error, pending, orders, onSend, onCancel, onClear } = props;
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
   const finished = !busy && last?.role === "assistant" ? plainText(last) : "";
@@ -40,7 +40,7 @@ export function Chat(props: ChatProps) {
     setFollowing(true);
     onSend(text);
   };
-  const context: OrderContext = { table, messages, pending, order, busy, onSend: send };
+  const context: OrderContext = { table, messages, pending, orders, busy, onSend: send, onCancel };
 
   return (
     <div className={css.chat}>
@@ -82,7 +82,7 @@ export function Chat(props: ChatProps) {
             {error}
           </p>
         )}
-        <Composer busy={busy} lang={lang} onSend={send} onStop={onStop} />
+        <Composer busy={busy} lang={lang} onSend={send} />
         <div className={css.settings}>
           <div role="group" aria-label="Language you speak">
             <button type="button" aria-pressed={lang === "en-IN"} onClick={() => setLang("en-IN")}>

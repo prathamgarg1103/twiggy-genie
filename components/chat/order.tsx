@@ -1,14 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { isRefusal, type GenieMessage } from "@/src/genie/types";
 import type { CartView, OrderPreview, OrderView, PlaceResult } from "@/src/mcp/schemas";
+import { ApiError } from "../api";
 import type { ChatProps } from "../contract";
 import { Button, rupees, VegMark } from "../ui";
+import { useSettled } from "../use-settled";
 import css from "./order.module.css";
 import { STATUS } from "./trace";
 
 type Reconfirm = Extract<PlaceResult, { status: "RECONFIRMATION_REQUIRED" }>;
 /** What an order ticket needs from the chat around it. */
-export type OrderContext = Pick<ChatProps, "table" | "messages" | "pending" | "order" | "onSend"> & { busy: boolean };
+export type OrderContext = Pick<ChatProps, "table" | "messages" | "pending" | "orders" | "onSend" | "onCancel"> & { busy: boolean };
 
 /** The current time, once a second. Null on the server, whose clock is not the user's. */
 function useNow(): number | null {
@@ -54,12 +56,14 @@ function whyTornOff(id: string, secondsLeft: number | null, { messages, pending,
 function Stub(props: { id: string; expires_at: string; label: string; context: OrderContext }) {
   const now = useNow();
   const { id, context } = props;
+  const isPending = context.pending?.id === id;
+  const settled = useSettled(isPending ? id : undefined);
   const secondsLeft = now === null ? null : Math.ceil((Date.parse(props.expires_at) - now) / 1000);
   const tornOff = whyTornOff(id, secondsLeft, context);
   if (tornOff !== null) return <p className={css.tornOff}>{tornOff}</p>;
   return (
     <div className={css.stub}>
-      <Button look="main" disabled={context.pending?.id !== id} onClick={() => context.onSend("yes")}>
+      <Button look="main" disabled={!isPending || !settled} onClick={() => context.onSend("yes")}>
         {props.label}
       </Button>
       <p>
@@ -160,28 +164,44 @@ export function SecondQuestion({ result, context }: { result: Reconfirm; context
 
 /** The placed order on its way from the kitchen to the table. */
 export function OrderCard({ placed, context }: { placed: OrderView; context: OrderContext }) {
-  const { order: latest, busy, onSend } = context;
-  const isLatest = latest?.order_id === placed.order_id;
-  // Only the newest order is kept up to date, so an earlier one must not pretend to be.
-  const isOld = latest !== null && !isLatest && latest.placed_at > placed.placed_at;
-  const order = isLatest ? latest : placed;
+  const { orders, busy, onCancel } = context;
+  const [cancelling, setCancelling] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const live = orders.find((order) => order.order_id === placed.order_id);
+  // Only the latest few orders are kept up to date, so an older one must not pretend to be.
+  const isOld = !live && orders.some((order) => order.placed_at > placed.placed_at);
+  const order = live ?? placed;
+
+  async function cancel() {
+    setCancelling(true);
+    setFailure(null);
+    try {
+      await onCancel(order.order_id);
+    } catch (error) {
+      setFailure(error instanceof ApiError ? error.message : "Could not reach Twiggy. Try again.");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <section className={css.card} aria-label={`Order from ${order.restaurant.name}`}>
       <h3>
         {order.restaurant.name} <span>{rupees(order.total)}</span>
       </h3>
       {isOld ? <p>An earlier order. Ask Genie what became of it.</p> : <Progress order={order} />}
-      {isLatest && order.can_cancel && (
-        <Button disabled={busy} onClick={() => onSend("Cancel this order")}>
+      {live?.can_cancel && (
+        <Button disabled={busy || cancelling} onClick={cancel}>
           Cancel order
         </Button>
       )}
+      {failure && <p role="alert">{failure}</p>}
     </section>
   );
 }
 
 function Progress({ order }: { order: OrderView }): ReactNode {
-  if (order.status === "CANCELLED") return <p role="status">Cancelled. Nothing is coming.</p>;
+  if (order.status === "CANCELLED") return <p role="status">Cancelled. This order is not coming.</p>;
   return (
     <>
       <p className={css.eta} role="status">

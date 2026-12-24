@@ -31,6 +31,10 @@ const transport = new DefaultChatTransport<GenieMessage>({
   },
 });
 
+/** After a reload, how often to look for the reply that was being written, and when to stop hoping. */
+const LOOK_AGAIN_MS = 1500;
+const GIVE_UP_MS = 60_000;
+
 /** Errors before the reply starts arrive as our API's JSON. Later ones arrive as plain text. */
 function explain(error: Error): string {
   if (error instanceof TypeError) return "Could not reach Twiggy. Check your connection and send it again.";
@@ -50,7 +54,11 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
   const [side, setSide] = useState<"chat" | "table">("chat");
   const [dialog, setDialog] = useState<"settings" | "connect" | null>(null);
   const chat = useChat<GenieMessage>({ messages: initial.messages, transport });
-  const busy = chat.status === "submitted" || chat.status === "streaming";
+  const streaming = chat.status === "submitted" || chat.status === "streaming";
+  // The page was reloaded while Genie was working: the question is saved, and the reply will be when it is done.
+  const [lost, setLost] = useState(false);
+  const waiting = !streaming && !chat.error && !lost && chat.messages.at(-1)?.role === "user";
+  const busy = streaming || waiting;
 
   // Answers can arrive out of order. Only the newest request may change the screen.
   const newest = useRef(0);
@@ -72,6 +80,22 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
     }
   }, [load, router]);
 
+  const { setMessages } = chat;
+  useEffect(() => {
+    if (!waiting) return;
+    const since = Date.now();
+    const timer = setInterval(async () => {
+      try {
+        const { messages } = await api.chat();
+        if (messages.at(-1)?.role === "assistant") setMessages(messages);
+        else if (Date.now() - since > GIVE_UP_MS) setLost(true);
+      } catch {
+        setOffline(true);
+      }
+    }, LOOK_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [waiting, setMessages]);
+
   // Genie's tools change the cart while it talks, so look again after each finished call.
   const finishedCalls = chat.messages.at(-1)?.parts.filter((part) => "output" in part && part.output).length;
   useEffect(() => void refresh(), [refresh, finishedCalls, busy]);
@@ -85,12 +109,19 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
   useEffect(() => {
     if (!moving) return;
     const events = new EventSource(`/api/orders/${moving}/events`);
-    events.onmessage = (event) => setTable((now) => ({ ...now, order: JSON.parse(event.data) as OrderView }));
+    events.onmessage = (event) => {
+      const order = JSON.parse(event.data) as OrderView;
+      setTable((now) => ({
+        ...now,
+        order,
+        orders: now.orders.map((known) => (known.order_id === order.order_id ? order : known)),
+      }));
+    };
     return () => events.close();
   }, [moving]);
 
-  // A preview is worth a "Place order" button only while it still matches the bill.
-  const preview = busy ? null : pendingConfirmation(chat.messages);
+  // A preview is worth a "Place order" button only while it still matches a bill that can be ordered.
+  const preview = busy || table.cart.problems.length > 0 ? null : pendingConfirmation(chat.messages);
   const pending = preview?.total === table.cart.total ? preview : null;
 
   const seat = table.seats.find((s) => s.is_you)!;
@@ -140,12 +171,15 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
             me={myself}
             table={table}
             messages={chat.messages}
-            status={chat.status}
-            error={chat.error ? explain(chat.error) : null}
+            status={waiting ? "submitted" : chat.status}
+            error={chat.error ? explain(chat.error) : lost ? "That reply got lost. Please send it again." : null}
             pending={pending}
-            order={table.order}
+            orders={table.orders}
             onSend={send}
-            onStop={chat.stop}
+            onCancel={async (orderId) => {
+              await api.cancelOrder(orderId);
+              await refresh();
+            }}
             onClear={async () => {
               await api.clearChat();
               chat.setMessages([]);
@@ -167,6 +201,7 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
             }}
             onInvite={() => load(api.openTable)}
             onLeave={() => load(api.leaveTable)}
+            onRemoveGuest={(name) => load(() => api.removeGuest(name))}
           />
         </section>
       </main>
