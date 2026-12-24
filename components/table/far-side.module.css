@@ -99,3 +99,6 @@
   margin-top: 8px;
   font-weight: 600;
 }
+.note .actions + p {
+  margin-top: 14px;
+}

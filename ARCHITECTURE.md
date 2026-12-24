@@ -41,7 +41,7 @@ A language model can be talked into things. So nothing that could hurt the user 
 | Promise | Where it is kept |
 |---|---|
 | No dish breaks a diet or an allergy | `dishViolations()` in `src/domain/rules.ts`. Search, menu, cart, preview and order all call it. |
-| No order without a yes | `placeOrder()` needs a confirmation id that only `previewOrder()` creates |
+| No order without a preview of exactly that order | `placeOrder()` needs an unused confirmation id that still matches the cart |
 | Two yeses above ₹2,000 or over budget | `placeOrder()` returns a *new* id the first time and orders nothing |
 | The model cannot order at all in Genie | It is never given `place_order`. `src/genie/confirm.ts` recognises a plain yes and code makes the call. |
 | Text hidden in restaurant data does nothing | Descriptions never leave the database. Names are the only free text a model sees. |
@@ -76,6 +76,12 @@ sequenceDiagram
 
 The second step hands out a new id on purpose. If the network repeats the first call, the old id cannot place the order.
 
+### What the id cannot prove
+
+It proves that this exact order was shown, not that a person agreed. In Genie that gap is closed, because code reads the yes itself.
+Another MCP client, such as Claude, could confirm on its own. There we can only ask it to ask: the tool descriptions say so, the
+second question comes with its own id, and `destructiveHint` tells the client that this tool needs care.
+
 ## Asking or acting
 
 Every message takes one of three paths. The first two are code and use no model at all (`runTurn()` in `src/genie/turn.ts`).
@@ -100,9 +106,11 @@ way forward would throw away a cart from another restaurant.
 The model makes that judgement, but code keeps it honest:
 
 - Asking is a tool, `ask_user`. Calling it ends the turn, so Genie cannot ask and act in one breath.
-- If the last reply asked, the next turn does not have that tool. Genie can never ask twice in a row.
-- After every cart change, code adds the preview and "Shall I place the order?". The model cannot forget it.
-- A yes that could be the answer to a question is not taken as a yes to an order (`pendingConfirmation()`).
+- If the last reply asked, the next turn does not have that tool, so Genie has to act on the answer.
+- After every cart change, code adds the preview and "Shall I place the order?". The model cannot forget it, and because code says it
+  last, a yes always answers that question and no other.
+- The browser sends along which preview it is showing. A yes from an outdated window shows the order again instead of placing it, and
+  a fresh "Place order" button rests for a second, so a double click never counts as a yes.
 
 ## One table, everyone's rules
 
@@ -118,8 +126,9 @@ A shared table is one cart that becomes one order from one restaurant. Everybody
 
 Someone eating alone is a table for one, so there is no second code path to keep in step.
 
-Two people can press buttons at the same moment, so every change to a cart or an order locks two rows, always in this order: your
-own user row, then the table (`lockParty()`). Nobody locks another member's row. People can wait for each other, but never in a circle.
+Two people can press buttons at the same moment, so changing a cart and placing an order lock two rows, always in this order: your own
+user row, then the table (`lockParty()`). Only a host who frees a seat locks a friend's row as well, also before the table. People can
+wait for each other, but never in a circle. Cancelling needs only your own row, because only you can cancel your order.
 
 ## Data model
 
@@ -162,7 +171,7 @@ no server that is always on. The demo clock runs ten times faster than real life
 | MCP without sessions: each request brings its token and gets its own server | Any serverless instance can answer | A few extra queries per call, and the server cannot push messages |
 | Search loads one city's dishes (about 500) and filters them in code | The safety check is the same function everywhere, and `filtered_out` can say which rule removed what | With a real catalogue, price and cuisine would move into SQL first |
 | The shared table is polled every 3 seconds, only order status is pushed (SSE) | Six people at a table do not need more, and there is no socket server to run | A friend's change can appear 3 seconds late |
-| The browser sends only new text, the conversation comes from the database | Nobody can forge a tool result or a preview | One more read per message |
+| The browser sends only new text and the id of the preview it shows. The conversation comes from the database. | Nobody can forge a tool result or a preview, and a reload loses nothing | Two writes and a read per message |
 | Embedded Postgres (PGlite) when no database is set | Runs after `npm install`, same SQL as production | One process at a time, so stop the app before seeding |
 | No fallback model | A silent switch would make the evals meaningless | When the model is down, Genie says so. The cart, the review button and a yes keep working. |
 | The login limit counts per email | Stops password guessing without storing IP addresses | A stranger can lock an email out for 15 minutes |

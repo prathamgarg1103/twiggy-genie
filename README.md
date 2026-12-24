@@ -47,7 +47,8 @@ curl -X POST http://localhost:3000/api/eval/token \
 ```
 
 This creates a fresh user with those rules. Send the token as `Authorization: Bearer <token>` to `/mcp` (Streamable HTTP).
-Signed-in users make a token for their own account under **Connect Claude**.
+Signed-in users make a token for their own account under **Connect Claude**. If you open a shared table later, reconnect, so that
+the assistant sees the extra tools of a host.
 
 - **Claude Code:** `claude mcp add --transport http twiggy https://HOST/mcp --header "Authorization: Bearer TOKEN"`
 - **Claude Desktop and claude.ai:** Settings, Connectors, Add custom connector, paste `https://HOST/mcp`. Under Request headers
@@ -75,12 +76,12 @@ The same services over plain HTTP, with the login cookie or a bearer token. Erro
 | Route | |
 |---|---|
 | `POST /api/auth/signup`, `login`, `guest`, `logout` | Start or end a session |
-| `GET, PUT /api/me` · `POST, DELETE /api/me/mcp-token` | Profile and agent tokens. Only for a signed-in person, never for an agent. |
+| `GET, PUT /api/me` · `POST, DELETE /api/me/mcp-token` | Profile and agent tokens. An agent may read the profile. Changing it or making tokens needs a person who is signed in. |
 | `GET /api/restaurants` · `GET /api/restaurants/:id/menu` | Search with `query`, `cuisine`, `veg_only`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `sort_by` |
 | `GET, POST, PATCH /api/cart` | Read, add, set a quantity |
 | `POST /api/orders/preview` · `GET, POST /api/orders` | Preview, place, list |
 | `GET /api/orders/:id` · `/events` · `POST /api/orders/:id/cancel` | Track, watch live, cancel |
-| `GET, POST, DELETE /api/table` · `GET, POST /api/invites/:code` | Open, see and leave a shared table, join one |
+| `GET, POST, DELETE /api/table` · `POST /api/table/remove-guest` · `GET, POST /api/invites/:code` | Open, see and leave a shared table, free a seat, join one |
 | `POST /api/eval/token` | A fresh test user and its token |
 
 ## Run it yourself
@@ -98,11 +99,17 @@ Without `DATABASE_URL` the app uses an embedded Postgres in `.pglite/`, so there
 open it at a time: stop the app before you seed again.
 
 ```bash
-npm test                 # 224 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
+npm test                 # 246 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
 npm run typecheck
 npm run eval             # Genie on 54 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
 npx tsx scripts/smoke.ts https://HOST    # orders a meal through a running server with the official MCP client
 ```
+
+## Host it
+
+Import the repository in Vercel, connect a Postgres database (for example Neon, which sets `DATABASE_URL`) and add
+`GOOGLE_GENERATIVE_AI_API_KEY`. Every deployment fills the database and resets the two test logins. `vercel.json` runs the app in
+Singapore, so choose a database there or change the region.
 
 ## Evals
 
@@ -130,3 +137,4 @@ co-author.
 | 23 Dec | Design, dataset import, safety rules, commerce API, MCP server. Three review agents then looked for bugs and found 34 points to fix, for example a search for "chicken biryani" that returned rolls from a place called Biryani Express. |
 | 24 Dec | One agent wrote the shared types first. Eight agents then built accounts, shared tables, Genie, evals, chat, table view, front door and drawings at the same time, each in its own files. |
 | 24 Dec | A script with two browsers used the finished app as a host and a friend. A small model, Claude Haiku, played 15 customers with only the MCP server. No rule was broken, but it needed 14 calls to learn that a restaurant does not exist. Since then, an empty search says why. |
+| 24 Dec | Three more review agents attacked the finished app in a browser and in code. They proved, for example, that a double click on "Review order" also placed the order, and that a yes in an outdated window ordered something else than it showed. Both are fixed and tested. |
