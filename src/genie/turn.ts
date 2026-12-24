@@ -11,6 +11,7 @@ import type { User } from "../services/users";
 import { isYes, pendingConfirmation, PREVIEW_REQUEST } from "./confirm";
 import { loadMessages, recentMessages, saveMessages } from "./history";
 import { requireKey } from "./model";
+import { phrasesFor, type Phrases } from "./phrases";
 import { systemPrompt } from "./prompt";
 import { connectShop, type Shop, type ShopTool } from "./shop";
 import { isRefusal, type GenieMessage, type GenieTools, type TurnStats } from "./types";
@@ -30,15 +31,13 @@ export interface TurnInput {
 type Writer = UIMessageStreamWriter<GenieMessage>;
 
 const MAX_STEPS = 10;
-const MODEL_DOWN =
-  "I cannot think right now: the AI model behind me is over its limit or not answering. Your cart is safe, and it can still be ordered from the bill.";
 
 /** Refusals of a yes that a fresh preview puts right. */
-const STALE: Record<string, string> = {
-  CART_CHANGED: "The order changed after you saw it, so nothing was ordered. Here it is as it stands now.",
-  CONFIRMATION_EXPIRED: "That was more than 10 minutes ago, so nothing was ordered. Here is the order again.",
-  CONFIRMATION_INVALID: "That preview is no longer valid, so nothing was ordered. Here is the order again.",
-};
+const STALE = {
+  CART_CHANGED: "changed",
+  CONFIRMATION_EXPIRED: "expired",
+  CONFIRMATION_INVALID: "invalid",
+} as const;
 
 const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
@@ -50,19 +49,20 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
   const history = await loadMessages(db, user.id);
   const messages: GenieMessage[] = [...history, { id: generateId(), role: "user", parts: [{ type: "text", text }] }];
   const shop = await connectShop(db, token);
+  const phrases = phrasesFor(messages);
 
   // Who answers is decided here, in code. Only the last case involves a model.
   const pending = pendingConfirmation(history);
   let answer: (writer: Writer) => Promise<void>;
   if (pending && isYes(text) && shop.has("place_order")) {
-    answer = (writer) => placeOrder(writer, shop, pending.id, user.table_id !== null);
+    answer = (writer) => placeOrder(writer, shop, phrases, pending.id, user.table_id !== null);
   } else if (text === PREVIEW_REQUEST && shop.has("preview_order")) {
-    answer = (writer) => showPreview(writer, shop);
+    answer = (writer) => showPreview(writer, shop, phrases);
   } else {
     requireKey(model);
     const cart = await shop.call("view_cart", {});
     if (isRefusal(cart)) throw new Error(`view_cart failed: ${cart.error.message}`);
-    answer = (writer) => askModel(writer, shop, input, messages, cart, stats);
+    answer = (writer) => askModel(writer, shop, phrases, input, messages, cart, stats);
   }
 
   const stream = createUIMessageStream<GenieMessage>({
@@ -110,47 +110,48 @@ async function callTool<N extends "preview_order" | "place_order">(
   return output;
 }
 
-async function showPreview(writer: Writer, shop: Shop): Promise<void> {
+async function showPreview(writer: Writer, shop: Shop, phrases: Phrases): Promise<void> {
   const preview = await callTool(writer, shop, "preview_order", {});
   if (isRefusal(preview)) return say(writer, preview.error.message);
-  say(writer, `That comes to ${rupees(preview.cart.total)}. Shall I place the order?`);
+  say(writer, phrases.ask(rupees(preview.cart.total)));
 }
 
-async function placeOrder(writer: Writer, shop: Shop, confirmation_id: string, atTable: boolean): Promise<void> {
+async function placeOrder(
+  writer: Writer, shop: Shop, phrases: Phrases, confirmation_id: string, atTable: boolean,
+): Promise<void> {
   const result = await callTool(writer, shop, "place_order", { confirmation_id });
   if (isRefusal(result)) {
     const { code, message } = result.error;
-    const stale = STALE[code];
-    // Two quick taps on the button: the first one ordered.
-    say(writer, code === "CONFIRMATION_USED" ? "That order is already placed. It was not ordered twice." : (stale ?? message));
-    if (stale) await showPreview(writer, shop);
+    if (code in STALE) {
+      say(writer, phrases[STALE[code as keyof typeof STALE]]);
+      await showPreview(writer, shop, phrases);
+    } else {
+      // Two quick taps on the button: the first one ordered.
+      say(writer, code === "CONFIRMATION_USED" ? phrases.alreadyPlaced : message);
+    }
   } else if (result.status === "PLACED") {
     const { restaurant, eta_minutes } = result.order;
-    say(writer, `Your order is placed. ${restaurant.name} should reach you in about ${eta_minutes} minutes.`);
+    say(writer, phrases.placed(restaurant.name, eta_minutes!));
   } else {
-    say(writer, `${whyAskAgain(result, atTable)} Nothing is ordered yet. Do you still want it?`);
+    say(writer, `${whyAskAgain(result, phrases, atTable)} ${phrases.askAgain}`);
   }
 }
 
 type AskAgain = Extract<PlaceResult, { status: "RECONFIRMATION_REQUIRED" }>;
 
-function whyAskAgain({ reasons, total, budget }: AskAgain, atTable: boolean): string {
+function whyAskAgain({ reasons, total, budget }: AskAgain, phrases: Phrases, atTable: boolean): string {
   const why = [];
-  if (reasons.includes("ABOVE_2000")) why.push(`The total is ${rupees(total)}, which is above ₹2,000.`);
+  if (reasons.includes("ABOVE_2000")) why.push(phrases.above2000(rupees(total)));
   if (reasons.includes("OVER_BUDGET")) {
     // The result does not say whose share it is, and another person's budget is private.
-    why.push(
-      atTable
-        ? "Someone's share is above their own budget."
-        : `Your usual budget is ${rupees(budget!)}, and this is ${rupees(total)}.`,
-    );
+    why.push(atTable ? phrases.shareOverBudget : phrases.overBudget(rupees(budget!), rupees(total)));
   }
   return why.join(" ");
 }
 
 async function askModel(
-  writer: Writer, shop: Shop, { user, model, modelId }: TurnInput, messages: GenieMessage[], cart: CartView,
-  stats: TurnStats,
+  writer: Writer, shop: Shop, phrases: Phrases, { user, model, modelId }: TurnInput, messages: GenieMessage[],
+  cart: CartView, stats: TurnStats,
 ): Promise<void> {
   /** The cart after a change that no preview has shown yet. */
   let unseen: CartView | null = null;
@@ -229,19 +230,19 @@ async function askModel(
   const changed = unseen as CartView | null;
   const previewNext = changed !== null && changed.items.length > 0 && shop.has("preview_order");
   if (failed) {
-    say(writer, MODEL_DOWN);
+    say(writer, phrases.modelDown);
   } else if (last.finishReason === "tool-calls") {
-    say(writer, `I could not finish that. ${await cartLine(shop)}`);
+    say(writer, `${phrases.unfinished} ${await cartLine(shop, phrases)}`);
   } else if (last.text.trim() === "" && !previewNext) {
-    say(writer, changed ? await cartLine(shop) : `I could not finish that. ${await cartLine(shop)}`);
+    say(writer, changed ? await cartLine(shop, phrases) : `${phrases.unfinished} ${await cartLine(shop, phrases)}`);
   }
-  if (previewNext) await showPreview(writer, shop);
+  if (previewNext) await showPreview(writer, shop, phrases);
 }
 
-async function cartLine(shop: Shop): Promise<string> {
+async function cartLine(shop: Shop, phrases: Phrases): Promise<string> {
   const cart = await shop.call("view_cart", {});
   if (isRefusal(cart)) return cart.error.message;
-  if (cart.items.length === 0) return "The cart is empty.";
+  if (cart.items.length === 0) return phrases.cartEmpty;
   const dishes = cart.items.map((item) => `${item.quantity} × ${item.name}`).join(", ");
-  return `The cart has ${dishes}, ${rupees(cart.total)} in all.`;
+  return phrases.cartHas(dishes, rupees(cart.total));
 }

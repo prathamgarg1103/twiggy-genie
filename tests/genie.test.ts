@@ -135,6 +135,20 @@ describe("ordering", () => {
   });
 });
 
+describe("sentences that code says itself", () => {
+  it("are in the language the user writes, also after a bare yes", async () => {
+    const first = await send("bhai ek dosa mangwa do", scripted(add(), "Yeh lijiye."));
+    expect(words(first)).toMatch(/Total ₹\d+ hua\. Order kar doon\?$/);
+    expect(words(await send("yes"))).toMatch(/^Order ho gaya\./);
+    const hindi = await send("एक डोसा चाहिए", scripted(add(), "यह लीजिए।"));
+    expect(words(hindi)).toMatch(/ऑर्डर कर दूँ\?$/);
+    expect(words(await send("हाँ"))).toMatch(/^ऑर्डर हो गया।/);
+    expect(words(await send("do me a favour and add one to the cart", scripted(add(), "Done.")))).toMatch(
+      /Shall I place the order\?$/,
+    );
+  });
+});
+
 describe("only a plain yes to a live preview orders", () => {
   it("never shows place_order to the model", async () => {
     const model = scripted("Hello.");
