@@ -1,7 +1,7 @@
 import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
 import { travelMinutes } from "../domain/geo";
-import { dishViolations, normalizeAllergens, type Allergen, type VegType } from "../domain/rules";
+import { dishViolations, normalizeAllergens, sharedRules, type Allergen, type Eater, type VegType } from "../domain/rules";
 import type { MenuResult, SearchFilters, SearchResult, TableSearchFilters, TableSearchResult } from "../mcp/schemas";
 import type { User } from "./users";
 
@@ -51,9 +51,63 @@ export interface RestaurantHit {
 
 const DISHES_PER_RESTAURANT = 5;
 
-/** "Paneer Biryanis" -> ["paneer", "biryani"], so plurals still match. */
+/** Words in a request that say nothing about which dish: "chinese food" means "chinese". */
+const EMPTY_WORDS = /^(food|dish|dishes|meal|meals)$/;
+
+/** "Paneer Curries" -> ["paneer", "curry"], so plurals still match. */
 const words = (text: string) =>
-  (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+  (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .filter((w) => !EMPTY_WORDS.test(w))
+    .map((w) => (w.length > 3 ? w.replace(/s$/, "").replace(/ie$/, "y") : w));
+
+/** The words the user asked for. Text without any, such as "!!!", must not count as "show everything". */
+function searchWords(text: string | undefined): string[] {
+  if (text === undefined || text.trim() === "") return [];
+  const found = words(text);
+  if (found.length === 0) {
+    throw new AppError("INVALID_INPUT", `"${text}" has no words to search for. Leave it out to see everything.`);
+  }
+  return found;
+}
+
+/** Whole words, or the start of one from four letters on: "choc" finds chocolate, "7" never finds 97. */
+const includesWord = (list: string[], word: string) =>
+  list.some((w) => w === word || (word.length >= 4 && w.startsWith(word)));
+
+/**
+ * How well a dish fits the words, best first: 0 the restaurant is named in full, 1 the dish or
+ * cuisine fits, 2 only the restaurant's name fits, null no match. The two are never mixed,
+ * or a chicken roll from "Biryani Express 93" would come back as chicken biryani.
+ */
+function textRank(row: CatalogRow, queryWords: string[]): 0 | 1 | 2 | null {
+  const dishWords = words(`${row.name} ${row.cuisine}`);
+  const nameWords = words(row.restaurant_name);
+  const fitsDish = (list: string[]) => list.every((w) => includesWord(dishWords, w));
+
+  // "masala dosa Dosa Junction 7": take the name out once, the rest must describe the dish.
+  const rest = [...queryWords];
+  const namedInFull = nameWords.every((w) => rest.includes(w) && rest.splice(rest.indexOf(w), 1));
+  if (namedInFull && fitsDish(rest)) return 0;
+  if (fitsDish(queryWords)) return 1;
+  // One word is a wish for food, not a name: "biryani" must not find the rolls at Biryani Express 93.
+  if (queryWords.length > 1 && queryWords.every((w) => nameWords.includes(w))) return 2;
+  return null;
+}
+
+const fitsCuisine = (row: CatalogRow, cuisineWords: string[]) =>
+  cuisineWords.every((w) => includesWord(words(row.cuisine), w));
+
+function dishesInCity(db: Db, city: string): Promise<CatalogRow[]> {
+  return db.query<CatalogRow>(
+    `SELECT d.id AS dish_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.price,
+            d.prep_minutes, d.rating AS dish_rating,
+            r.id AS restaurant_id, r.name AS restaurant_name, r.cuisine, r.lat, r.lng, r.rating, r.is_open
+     FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE r.city = $1
+     ORDER BY d.id`,
+    [city],
+  );
+}
 
 /**
  * Finds dishes this user can safely order in their city, grouped by restaurant.
@@ -61,31 +115,25 @@ const words = (text: string) =>
  * empty result ("every Chinese dish here contains soy") instead of guessing.
  */
 export async function searchRestaurants(db: Db, user: User, filters: SearchFilters): Promise<SearchResult> {
-  const rows = await db.query<CatalogRow>(
-    `SELECT d.id AS dish_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.price,
-            d.prep_minutes, d.rating AS dish_rating,
-            r.id AS restaurant_id, r.name AS restaurant_name, r.cuisine, r.lat, r.lng, r.rating, r.is_open
-     FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
-     WHERE r.city = $1`,
-    [user.city],
-  );
+  const rows = await dishesInCity(db, user.city);
   const eater = {
     name: user.name,
     diet: user.diet,
     allergens: [...user.allergens, ...normalizeAllergens(filters.exclude_allergens ?? [])],
   };
-  const queryWords = words(filters.query ?? "");
-  const cuisineWords = words(filters.cuisine ?? "");
+  const queryWords = searchWords(filters.query);
+  const cuisineWords = searchWords(filters.cuisine);
   const filtered_out = { diet: 0, allergens: 0, closed: 0, price: 0, eta: 0, other_filters: 0 };
   const hits = new Map<string, RestaurantHit>();
+  const ranks = new Map<string, number>();
   const travelTimes = new Map<string, number>();
   let text_matches = 0;
 
   for (const row of rows) {
-    const haystack = words(`${row.name} ${row.restaurant_name} ${row.cuisine}`).join(" ");
-    const cuisine = words(row.cuisine).join(" ");
-    if (!queryWords.every((w) => haystack.includes(w)) || !cuisineWords.every((w) => cuisine.includes(w))) continue;
+    const rank = textRank(row, queryWords);
+    if (rank === null || !fitsCuisine(row, cuisineWords)) continue;
     text_matches++;
+    ranks.set(row.dish_id, rank);
 
     const travel = travelTimes.get(row.restaurant_id) ?? travelMinutes(row, user);
     travelTimes.set(row.restaurant_id, travel);
@@ -121,8 +169,11 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
   const dishKey = (d: DishView) => (sortBy === "price" ? d.price : sortBy === "eta" ? d.eta_minutes : -d.rating);
   const restaurantKey = (r: RestaurantHit) => (sortBy === "rating" ? -r.rating : dishKey(r.matching_dishes[0]!));
   const all = [...hits.values()];
-  for (const hit of all) hit.matching_dishes.sort((a, b) => dishKey(a) - dishKey(b));
-  all.sort((a, b) => restaurantKey(a) - restaurantKey(b));
+  const rankOf = (d: DishView) => ranks.get(d.dish_id)!;
+  for (const hit of all) hit.matching_dishes.sort((a, b) => rankOf(a) - rankOf(b) || dishKey(a) - dishKey(b));
+  // Its best dish comes first now, so that dish's rank is the restaurant's rank.
+  const bestRank = (r: RestaurantHit) => rankOf(r.matching_dishes[0]!);
+  all.sort((a, b) => bestRank(a) - bestRank(b) || restaurantKey(a) - restaurantKey(b));
 
   return {
     city: user.city,
@@ -177,16 +228,71 @@ export async function getMenu(
   };
 }
 
+const EXAMPLES = 3;
+
+/** Text matches first, then the best rated. "Masala Dosa (Large)" adds nothing after "Masala Dosa". */
+function examples(rows: CatalogRow[], queryWords: string[]) {
+  const matches = (row: CatalogRow) => Number(textRank(row, queryWords) === 1);
+  const best = [...rows].sort((a, b) => matches(b) - matches(a) || b.dish_rating - a.dish_rating);
+  const byBaseName = new Map<string, CatalogRow>();
+  for (const row of best) {
+    const baseName = row.name.replace(/ \(.*\)$/, "");
+    if (!byBaseName.has(baseName)) byBaseName.set(baseName, row);
+  }
+  return [...byBaseName.values()].slice(0, EXAMPLES).map(({ dish_id, name, price }) => ({ dish_id, name, price }));
+}
+
 /**
  * Finds restaurants where everyone at a shared table can eat something, best for
  * the person with the fewest choices first. The food goes to the host, so the host's
  * city and address decide what is near.
+ *
+ * The words choose the restaurant, not each person's dish: when one friend wants
+ * biryani, the others still see everything they can eat there.
  */
 export async function searchForTable(
-  _db: Db,
-  _host: User,
-  _eaters: User[],
-  _filters: TableSearchFilters,
+  db: Db,
+  host: User,
+  eaters: User[],
+  filters: TableSearchFilters,
 ): Promise<TableSearchResult> {
-  throw new Error("searchForTable is not built yet");
+  const queryWords = searchWords(filters.query);
+  const cuisineWords = searchWords(filters.cuisine);
+  const menus = new Map<string, CatalogRow[]>();
+  for (const row of await dishesInCity(db, host.city)) {
+    if (!row.is_open || !fitsCuisine(row, cuisineWords)) continue;
+    menus.set(row.restaurant_id, [...(menus.get(row.restaurant_id) ?? []), row]);
+  }
+
+  const restaurants: TableSearchResult["restaurants"] = [];
+  let left_out = 0;
+  for (const menu of menus.values()) {
+    if (!menu.some((row) => textRank(row, queryWords) !== null)) continue;
+    const affordable = menu.filter((row) => filters.max_price === undefined || row.price <= filters.max_price);
+    const safeFor = (eater: Eater) => affordable.filter((row) => dishViolations(row, eater).length === 0);
+    const choices = eaters.map((eater) => ({ name: eater.name, rows: safeFor(eater) }));
+    const fewest_options = Math.min(...choices.map((c) => c.rows.length));
+    if (fewest_options === 0) {
+      left_out++;
+      continue;
+    }
+    const { restaurant_id, restaurant_name, cuisine, rating } = menu[0]!;
+    const prepTimes = choices.flatMap((c) => c.rows.map((row) => row.prep_minutes));
+    restaurants.push({
+      restaurant_id,
+      name: restaurant_name,
+      cuisine,
+      rating,
+      eta_minutes: Math.min(...prepTimes) + travelMinutes(menu[0]!, host),
+      fewest_options,
+      options: choices.map((c) => ({
+        name: c.name,
+        dishes: c.rows.length,
+        examples: examples(c.rows, queryWords),
+      })),
+      shareable: examples(safeFor(sharedRules(eaters)), queryWords),
+    });
+  }
+  restaurants.sort((a, b) => b.fewest_options - a.fewest_options || b.rating - a.rating);
+  return { restaurants: restaurants.slice(0, filters.limit ?? 5), left_out };
 }
