@@ -263,6 +263,18 @@ describe("the model provider", () => {
       },
     });
 
+  it("keeps the reason when Google reports the error inside the stream, as a plain object", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = { message: "The model is overloaded.", code: 503 };
+    const model = new MockLanguageModelV4({
+      doStream: async () => ({ stream: simulateReadableStream({ chunks: [{ type: "error", error }] as never[] }) }),
+    });
+    const result = await play(base, model, "genie");
+    expect(result.status).toBe("failed");
+    expect(result.stopped).toContain("The model is overloaded.");
+    vi.restoreAllMocks();
+  });
+
   it.each(["genie", "plain"] as const)("over its quota is 'not run' for %s, a bad request is a failure", async (agent) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await play(base, failing(429), agent)).status).toBe("not run");

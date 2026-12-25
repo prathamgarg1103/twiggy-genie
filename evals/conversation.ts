@@ -100,7 +100,7 @@ export async function runCase({ db, test, agent, model, pace }: Setup): Promise<
     });
     // Genie turns a model error into a polite sentence, so the meter has to be asked.
     broken = meter.error ?? broken;
-    if (broken) stopped = `the turn broke: ${broken instanceof Error ? broken.message : String(broken)}`;
+    if (broken) stopped = `the turn broke: ${broken instanceof Error ? broken.message : JSON.stringify(broken)}`;
   }
 
   const result = score({ test, possible, turns, stopped, before, members, after: await userForToken(db, token) });
