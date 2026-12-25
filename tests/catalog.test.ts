@@ -63,6 +63,7 @@ describe("search", () => {
       const note = await noteFor({ city: "Bengaluru" }, { query: "Spice House 7" });
       expect(note).toContain('Nothing in Bengaluru matches "Spice House 7".');
       expect(note).toContain("Spice Kitchen 79 (R079)");
+      expect(note).toContain("Ask before you add anything from these.");
       expect(note).not.toContain("Dosa Junction 7");
     });
     it("lists the cuisines of a city that lacks the one asked for", async () => {

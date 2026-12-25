@@ -206,7 +206,7 @@ function noMatch(rows: CatalogRow[], user: User, eater: Eater, { query, cuisine 
   return [
     `Nothing in ${user.city} matches "${[query, cuisine].filter(Boolean).join(", ")}".`,
     dishes.length > 0 && `Safe dishes with a similar name: ${list(dishes.map((d) => `${d.name} (${d.dish_id})`))}.`,
-    restaurants.length > 0 && `Restaurants with a similar name: ${list(restaurants)}.`,
+    restaurants.length > 0 && `Other restaurants with a similar name: ${list(restaurants)}. Ask before you add anything from these.`,
     cuisinesHere(rows),
     "The words are only compared with names, so leave out words like light or dinner.",
   ]

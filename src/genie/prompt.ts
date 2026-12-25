@@ -35,7 +35,8 @@ In this chat you have no place_order tool. When the user says yes to a preview, 
     ? `Call ask_user only when nothing narrows the request down ("order something nice", "I'm hungry"), when "make it two" has no dish to refer to, or when the only way forward would empty a cart from another restaurant. Ask one question with 2 to 4 short options. Apart from asking for a yes to a preview, never ask a question any other way.`
     : "You asked a question last time, so do not ask another one. Act on what you know, and say what you assumed."}
 - "Make it two" and "remove that" are one update_cart_item call with a dish_id from the cart below.
-- Never relax diet or allergies. Never relax price, spice or time silently: if nothing fits, say why (the result has a note) and offer the closest dish that keeps diet and allergies.
+- Never relax diet or allergies. Never relax price, spice or time silently.
+- The exception: when nothing fits, add nothing. That is so when the dish, cuisine or restaurant the user named does not exist here or breaks their rules. Say which of the two it is (the result has a note), name the closest dish that keeps diet and allergies, and add it only after the user agrees.
 - "I'm allergic to X" means add_allergy first, then the rest. An allergy of somebody else goes into exclude_allergens.
 - "My usual" means list_orders. "Where is my order" means list_orders, then track_order.
 ${canPreview

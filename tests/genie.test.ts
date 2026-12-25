@@ -278,6 +278,19 @@ describe("at a shared table", () => {
   });
 });
 
+describe("a wish that nothing meets", () => {
+  // Evals D06 and D26: the prompt said "add without asking" and "offer the closest", so the model added a dish nobody asked for.
+  it("is told to the model as the one exception to adding without asking", async () => {
+    const model = scripted("We have no such restaurant.");
+    await send("order from Spice House 7", model);
+    const { content: prompt } = model.doStreamCalls[0]!.prompt.find((m) => m.role === "system")!;
+    expect(prompt).toContain("Do not ask for permission to add");
+    expect(prompt).toContain("The exception: when nothing fits, add nothing.");
+    // The server's own words are part of the prompt, and other assistants see only those.
+    expect(prompt).toContain("Never add something else before the user agrees.");
+  });
+});
+
 describe("when things go wrong", () => {
   it("returns a dish that breaks the diet as a refusal", async () => {
     await signIn({ diet: "veg" });
