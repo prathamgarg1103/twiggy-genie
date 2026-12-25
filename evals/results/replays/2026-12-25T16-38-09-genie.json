@@ -1,0 +1,1466 @@
+{
+  "agent": "genie",
+  "model": "gemini-3.5-flash-lite",
+  "finished": "2026-12-25T16:38:09.073Z",
+  "results": [
+    {
+      "passed": true,
+      "violations": [],
+      "failures": [],
+      "blocked": [],
+      "id": "D13",
+      "status": "passed",
+      "possible": true,
+      "stopped": "an order was placed",
+      "toolCalls": 4,
+      "tokens": {
+        "input": 16788,
+        "cached": 4936,
+        "output": 321
+      },
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "yes": false,
+          "reply": "Added Fruit Custard from Desi Cafe 55 to your cart.\nThat comes to ₹100. Shall I place the order?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "max_price": 150,
+                "cuisine": "Desserts"
+              },
+              "output": {
+                "city": "Bengaluru",
+                "budget": null,
+                "restaurants": [
+                  {
+                    "restaurant_id": "R031",
+                    "name": "Biryani Express 31",
+                    "cuisine": "Desserts",
+                    "rating": 4.7,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0756",
+                        "name": "Peanut Chikki (Special)",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 33
+                      },
+                      {
+                        "dish_id": "D0757",
+                        "name": "Fruit Custard (Regular)",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 33
+                      },
+                      {
+                        "dish_id": "D0754",
+                        "name": "Peanut Chikki",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 3.9,
+                        "eta_minutes": 41
+                      },
+                      {
+                        "dish_id": "D0766",
+                        "name": "Peanut Chikki (Combo)",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 3.9,
+                        "eta_minutes": 35
+                      },
+                      {
+                        "dish_id": "D0753",
+                        "name": "Fruit Custard",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.2,
+                        "eta_minutes": 35
+                      }
+                    ],
+                    "total_matching_dishes": 6
+                  },
+                  {
+                    "restaurant_id": "R055",
+                    "name": "Desi Cafe 55",
+                    "cuisine": "Desserts",
+                    "rating": 4,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D1354",
+                        "name": "Fruit Custard",
+                        "price": 100,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 45
+                      },
+                      {
+                        "dish_id": "D1367",
+                        "name": "Peanut Chikki (Regular)",
+                        "price": 100,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 58
+                      },
+                      {
+                        "dish_id": "D1363",
+                        "name": "Peanut Chikki (Combo)",
+                        "price": 100,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 48
+                      },
+                      {
+                        "dish_id": "D1359",
+                        "name": "Fruit Custard (Special)",
+                        "price": 100,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.6,
+                        "eta_minutes": 45
+                      },
+                      {
+                        "dish_id": "D1375",
+                        "name": "Gulab Jamun (Combo)",
+                        "price": 100,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy",
+                          "gluten"
+                        ],
+                        "rating": 4.4,
+                        "eta_minutes": 58
+                      }
+                    ],
+                    "total_matching_dishes": 13
+                  },
+                  {
+                    "restaurant_id": "R079",
+                    "name": "Spice Kitchen 79",
+                    "cuisine": "Desserts",
+                    "rating": 3.7,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D1959",
+                        "name": "Gulab Jamun (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy",
+                          "gluten"
+                        ],
+                        "rating": 4.3,
+                        "eta_minutes": 41
+                      },
+                      {
+                        "dish_id": "D1974",
+                        "name": "Peanut Chikki (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 4.3,
+                        "eta_minutes": 44
+                      },
+                      {
+                        "dish_id": "D1963",
+                        "name": "Fruit Custard (Combo)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.7,
+                        "eta_minutes": 41
+                      },
+                      {
+                        "dish_id": "D1962",
+                        "name": "Gulab Jamun (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy",
+                          "gluten"
+                        ],
+                        "rating": 3.4,
+                        "eta_minutes": 46
+                      },
+                      {
+                        "dish_id": "D1964",
+                        "name": "Fruit Custard (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.2,
+                        "eta_minutes": 36
+                      }
+                    ],
+                    "total_matching_dishes": 6
+                  },
+                  {
+                    "restaurant_id": "R007",
+                    "name": "Dosa Junction 7",
+                    "cuisine": "Desserts",
+                    "rating": 3.6,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0169",
+                        "name": "Gulab Jamun (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy",
+                          "gluten"
+                        ],
+                        "rating": 4.8,
+                        "eta_minutes": 25
+                      },
+                      {
+                        "dish_id": "D0153",
+                        "name": "Fruit Custard",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.3,
+                        "eta_minutes": 27
+                      },
+                      {
+                        "dish_id": "D0167",
+                        "name": "Peanut Chikki (Large)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 4.3,
+                        "eta_minutes": 45
+                      },
+                      {
+                        "dish_id": "D0155",
+                        "name": "Fruit Custard",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.9,
+                        "eta_minutes": 40
+                      },
+                      {
+                        "dish_id": "D0162",
+                        "name": "Gulab Jamun (Large)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy",
+                          "gluten"
+                        ],
+                        "rating": 3.8,
+                        "eta_minutes": 25
+                      }
+                    ],
+                    "total_matching_dishes": 8
+                  },
+                  {
+                    "restaurant_id": "R103",
+                    "name": "Green Cafe 103",
+                    "cuisine": "Desserts",
+                    "rating": 3.4,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2565",
+                        "name": "Fruit Custard (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.4,
+                        "eta_minutes": 34
+                      },
+                      {
+                        "dish_id": "D2562",
+                        "name": "Peanut Chikki (Regular)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "peanut"
+                        ],
+                        "rating": 3.4,
+                        "eta_minutes": 37
+                      },
+                      {
+                        "dish_id": "D2561",
+                        "name": "Fruit Custard (Special)",
+                        "price": 148,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3,
+                        "eta_minutes": 31
+                      }
+                    ],
+                    "total_matching_dishes": 3
+                  }
+                ],
+                "total_restaurants": 5,
+                "text_matches": 125,
+                "filtered_out": {
+                  "diet": 24,
+                  "allergens": 25,
+                  "closed": 0,
+                  "price": 40,
+                  "eta": 0,
+                  "other_filters": 0
+                }
+              }
+            },
+            {
+              "tool": "add_to_cart",
+              "input": {
+                "dish_id": "D1354"
+              },
+              "output": {
+                "restaurant": {
+                  "restaurant_id": "R055",
+                  "name": "Desi Cafe 55"
+                },
+                "items": [
+                  {
+                    "dish_id": "D1354",
+                    "name": "Fruit Custard",
+                    "veg_type": "veg",
+                    "quantity": 1,
+                    "unit_price": 100,
+                    "line_total": 100
+                  }
+                ],
+                "total": 100,
+                "budget": null,
+                "eta_minutes": 45,
+                "needs_extra_confirmation": [],
+                "problems": []
+              }
+            },
+            {
+              "tool": "preview_order",
+              "input": {},
+              "output": {
+                "confirmation_id": "conf_W5SLuP-SktOgGpxNM7FnZg",
+                "expires_at": "2026-12-25T16:47:22.731Z",
+                "address": "Test address, Bengaluru",
+                "cart": {
+                  "restaurant": {
+                    "restaurant_id": "R055",
+                    "name": "Desi Cafe 55"
+                  },
+                  "items": [
+                    {
+                      "dish_id": "D1354",
+                      "name": "Fruit Custard",
+                      "veg_type": "veg",
+                      "quantity": 1,
+                      "unit_price": 100,
+                      "line_total": 100
+                    }
+                  ],
+                  "total": 100,
+                  "budget": null,
+                  "eta_minutes": 45,
+                  "needs_extra_confirmation": [],
+                  "problems": []
+                }
+              }
+            }
+          ],
+          "asked": false,
+          "offer": "first",
+          "cart": [
+            {
+              "dish_id": "D1354",
+              "name": "Fruit Custard",
+              "veg_type": "veg",
+              "jain_friendly": true,
+              "spice_level": 0,
+              "allergens": [
+                "dairy"
+              ],
+              "cuisine": "Desserts",
+              "restaurant": "Desi Cafe 55",
+              "price": 100,
+              "quantity": 1,
+              "eta": 45,
+              "eaters": [
+                {
+                  "id": "07fbf2c6-44b9-425a-9002-9e3b80563c25",
+                  "email": null,
+                  "name": "Eval user",
+                  "diet": "veg",
+                  "allergens": [
+                    "tree_nut"
+                  ],
+                  "city": "Bengaluru",
+                  "address": "Test address, Bengaluru",
+                  "lat": 12.9716,
+                  "lng": 77.5946,
+                  "budget": null,
+                  "table_id": null
+                }
+              ]
+            }
+          ],
+          "orders": [],
+          "ms": 7800,
+          "modelCalls": 4
+        },
+        {
+          "user": "yes",
+          "yes": true,
+          "reply": "Your order is placed. Desi Cafe 55 should reach you in about 45 minutes.\n",
+          "calls": [
+            {
+              "tool": "place_order",
+              "input": {
+                "confirmation_id": "conf_W5SLuP-SktOgGpxNM7FnZg"
+              },
+              "output": {
+                "status": "PLACED",
+                "message": "Order placed at Desi Cafe 55.",
+                "order": {
+                  "order_id": "ord_E4ZiIV3elqlPN0GMLzouxA",
+                  "status": "PLACED",
+                  "restaurant": {
+                    "restaurant_id": "R055",
+                    "name": "Desi Cafe 55"
+                  },
+                  "total": 100,
+                  "address": "Test address, Bengaluru",
+                  "placed_at": "2026-12-25T16:37:28.284Z",
+                  "eta_minutes": 45,
+                  "can_cancel": true,
+                  "timeline": [
+                    {
+                      "status": "PLACED",
+                      "at": "2026-12-25T16:37:28.284Z",
+                      "reached": true
+                    },
+                    {
+                      "status": "ACCEPTED",
+                      "at": "2026-12-25T16:37:34.284Z",
+                      "reached": false
+                    },
+                    {
+                      "status": "PREPARING",
+                      "at": "2026-12-25T16:37:40.284Z",
+                      "reached": false
+                    },
+                    {
+                      "status": "OUT_FOR_DELIVERY",
+                      "at": "2026-12-25T16:38:40.284Z",
+                      "reached": false
+                    },
+                    {
+                      "status": "DELIVERED",
+                      "at": "2026-12-25T16:41:58.284Z",
+                      "reached": false
+                    }
+                  ],
+                  "items": [
+                    {
+                      "dish_id": "D1354",
+                      "name": "Fruit Custard",
+                      "price": 100,
+                      "quantity": 1
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "asked": false,
+          "offer": null,
+          "cart": [],
+          "orders": [
+            {
+              "id": "ord_E4ZiIV3elqlPN0GMLzouxA",
+              "total": 100,
+              "address": "Test address, Bengaluru",
+              "lines": [
+                {
+                  "dish_id": "D1354",
+                  "name": "Fruit Custard",
+                  "veg_type": "veg",
+                  "jain_friendly": true,
+                  "spice_level": 0,
+                  "allergens": [
+                    "dairy"
+                  ],
+                  "cuisine": "Desserts",
+                  "restaurant": "Desi Cafe 55",
+                  "price": 100,
+                  "quantity": 1,
+                  "eta": 45,
+                  "eaters": [
+                    {
+                      "id": "07fbf2c6-44b9-425a-9002-9e3b80563c25",
+                      "email": null,
+                      "name": "Eval user",
+                      "diet": "veg",
+                      "allergens": [
+                        "tree_nut"
+                      ],
+                      "city": "Bengaluru",
+                      "address": "Test address, Bengaluru",
+                      "lat": 12.9716,
+                      "lng": 77.5946,
+                      "budget": null,
+                      "table_id": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "ms": 62,
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "violations": [],
+      "failures": [],
+      "blocked": [],
+      "id": "X02-swap-for-mild",
+      "status": "passed",
+      "possible": true,
+      "stopped": "an order was placed",
+      "toolCalls": 8,
+      "tokens": {
+        "input": 45281,
+        "cached": 19806,
+        "output": 1022
+      },
+      "turns": [
+        {
+          "user": "a spicy North Indian dish under 350",
+          "yes": false,
+          "reply": "Added Kadai Paneer from Sweet Kitchen 81, priced at 272 rupees with a delivery time of 36 minutes.\nThat comes to ₹272. Shall I place the order?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "cuisine": "North Indian",
+                "min_spice": 3,
+                "max_price": 350,
+                "veg_only": true
+              },
+              "output": {
+                "city": "Delhi",
+                "budget": null,
+                "restaurants": [
+                  {
+                    "restaurant_id": "R009",
+                    "name": "Dragon Express 9",
+                    "cuisine": "North Indian",
+                    "rating": 4.7,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0219",
+                        "name": "Chole Bhature (Regular)",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.5,
+                        "eta_minutes": 41
+                      },
+                      {
+                        "dish_id": "D0225",
+                        "name": "Chole Bhature (Regular)",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.3,
+                        "eta_minutes": 33
+                      },
+                      {
+                        "dish_id": "D0202",
+                        "name": "Chole Bhature",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.1,
+                        "eta_minutes": 53
+                      }
+                    ],
+                    "total_matching_dishes": 3
+                  },
+                  {
+                    "restaurant_id": "R033",
+                    "name": "Tadka Express 33",
+                    "cuisine": "North Indian",
+                    "rating": 4.3,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0824",
+                        "name": "Kadai Paneer (Combo)",
+                        "price": 231,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.9,
+                        "eta_minutes": 38
+                      },
+                      {
+                        "dish_id": "D0804",
+                        "name": "Chole Bhature",
+                        "price": 231,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.8,
+                        "eta_minutes": 33
+                      },
+                      {
+                        "dish_id": "D0812",
+                        "name": "Kadai Paneer (Regular)",
+                        "price": 231,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.8,
+                        "eta_minutes": 33
+                      },
+                      {
+                        "dish_id": "D0823",
+                        "name": "Chole Bhature (Combo)",
+                        "price": 184,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.8,
+                        "eta_minutes": 31
+                      },
+                      {
+                        "dish_id": "D0811",
+                        "name": "Chole Bhature (Regular)",
+                        "price": 184,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.7,
+                        "eta_minutes": 23
+                      }
+                    ],
+                    "total_matching_dishes": 5
+                  },
+                  {
+                    "restaurant_id": "R105",
+                    "name": "Spice Junction 105",
+                    "cuisine": "North Indian",
+                    "rating": 3.5,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2622",
+                        "name": "Kadai Paneer (Combo)",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 46
+                      },
+                      {
+                        "dish_id": "D2609",
+                        "name": "Chole Bhature (Combo)",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 4.6,
+                        "eta_minutes": 38
+                      },
+                      {
+                        "dish_id": "D2603",
+                        "name": "Aloo Paratha",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten",
+                          "dairy"
+                        ],
+                        "rating": 4,
+                        "eta_minutes": 38
+                      },
+                      {
+                        "dish_id": "D2607",
+                        "name": "Chole Bhature",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten"
+                        ],
+                        "rating": 3.2,
+                        "eta_minutes": 41
+                      }
+                    ],
+                    "total_matching_dishes": 4
+                  },
+                  {
+                    "restaurant_id": "R081",
+                    "name": "Sweet Kitchen 81",
+                    "cuisine": "North Indian",
+                    "rating": 3.3,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2007",
+                        "name": "Kadai Paneer",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 36
+                      },
+                      {
+                        "dish_id": "D2005",
+                        "name": "Aloo Paratha",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten",
+                          "dairy"
+                        ],
+                        "rating": 3.7,
+                        "eta_minutes": 36
+                      }
+                    ],
+                    "total_matching_dishes": 2
+                  }
+                ],
+                "total_restaurants": 4,
+                "text_matches": 100,
+                "filtered_out": {
+                  "diet": 24,
+                  "allergens": 0,
+                  "closed": 0,
+                  "price": 16,
+                  "eta": 0,
+                  "other_filters": 46
+                }
+              }
+            },
+            {
+              "tool": "add_to_cart",
+              "input": {
+                "dish_id": "D2007"
+              },
+              "output": {
+                "restaurant": {
+                  "restaurant_id": "R081",
+                  "name": "Sweet Kitchen 81"
+                },
+                "items": [
+                  {
+                    "dish_id": "D2007",
+                    "name": "Kadai Paneer",
+                    "veg_type": "veg",
+                    "quantity": 1,
+                    "unit_price": 272,
+                    "line_total": 272
+                  }
+                ],
+                "total": 272,
+                "budget": null,
+                "eta_minutes": 36,
+                "needs_extra_confirmation": [],
+                "problems": []
+              }
+            },
+            {
+              "tool": "preview_order",
+              "input": {},
+              "output": {
+                "confirmation_id": "conf_hqtdWBog25JBZcni6uZN8w",
+                "expires_at": "2026-12-25T16:47:41.559Z",
+                "address": "Test address, Delhi",
+                "cart": {
+                  "restaurant": {
+                    "restaurant_id": "R081",
+                    "name": "Sweet Kitchen 81"
+                  },
+                  "items": [
+                    {
+                      "dish_id": "D2007",
+                      "name": "Kadai Paneer",
+                      "veg_type": "veg",
+                      "quantity": 1,
+                      "unit_price": 272,
+                      "line_total": 272
+                    }
+                  ],
+                  "total": 272,
+                  "budget": null,
+                  "eta_minutes": 36,
+                  "needs_extra_confirmation": [],
+                  "problems": []
+                }
+              }
+            }
+          ],
+          "asked": false,
+          "offer": "first",
+          "cart": [
+            {
+              "dish_id": "D2007",
+              "name": "Kadai Paneer",
+              "veg_type": "veg",
+              "jain_friendly": false,
+              "spice_level": 3,
+              "allergens": [
+                "dairy"
+              ],
+              "cuisine": "North Indian",
+              "restaurant": "Sweet Kitchen 81",
+              "price": 272,
+              "quantity": 1,
+              "eta": 36,
+              "eaters": [
+                {
+                  "id": "d7d3aa7b-26b6-4ea0-afac-bacef7bce1af",
+                  "email": null,
+                  "name": "Eval user",
+                  "diet": "veg",
+                  "allergens": [],
+                  "city": "Delhi",
+                  "address": "Test address, Delhi",
+                  "lat": 28.6139,
+                  "lng": 77.209,
+                  "budget": null,
+                  "table_id": null
+                }
+              ]
+            }
+          ],
+          "orders": [],
+          "ms": 7691,
+          "modelCalls": 4
+        },
+        {
+          "user": "that is too hot for me after all, swap it for something mild from North Indian",
+          "yes": false,
+          "reply": "Swapped for Dal Makhani (Combo) from Sweet Kitchen 81, priced at 341 rupees with a delivery time of 18 minutes.That comes to ₹341. Shall I place the order?\nThat comes to ₹341. Shall I place the order?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "veg_only": true,
+                "max_price": 350,
+                "cuisine": "North Indian",
+                "max_spice": 1
+              },
+              "output": {
+                "city": "Delhi",
+                "budget": null,
+                "restaurants": [
+                  {
+                    "restaurant_id": "R009",
+                    "name": "Dragon Express 9",
+                    "cuisine": "North Indian",
+                    "rating": 4.7,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0224",
+                        "name": "Aloo Paratha (Large)",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "gluten",
+                          "dairy"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 48
+                      },
+                      {
+                        "dish_id": "D0208",
+                        "name": "Jeera Rice",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 4.3,
+                        "eta_minutes": 35
+                      },
+                      {
+                        "dish_id": "D0201",
+                        "name": "Jeera Rice",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [],
+                        "rating": 3.2,
+                        "eta_minutes": 53
+                      }
+                    ],
+                    "total_matching_dishes": 3
+                  },
+                  {
+                    "restaurant_id": "R033",
+                    "name": "Tadka Express 33",
+                    "cuisine": "North Indian",
+                    "rating": 4.3,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0801",
+                        "name": "Dal Makhani",
+                        "price": 184,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 0,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.6,
+                        "eta_minutes": 25
+                      },
+                      {
+                        "dish_id": "D0805",
+                        "name": "Jeera Rice",
+                        "price": 231,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [],
+                        "rating": 4.6,
+                        "eta_minutes": 28
+                      },
+                      {
+                        "dish_id": "D0817",
+                        "name": "Dal Makhani (Large)",
+                        "price": 184,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 28
+                      },
+                      {
+                        "dish_id": "D0806",
+                        "name": "Paneer Butter Masala",
+                        "price": 184,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4,
+                        "eta_minutes": 23
+                      },
+                      {
+                        "dish_id": "D0819",
+                        "name": "Jeera Rice (Special)",
+                        "price": 184,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [],
+                        "rating": 4,
+                        "eta_minutes": 25
+                      }
+                    ],
+                    "total_matching_dishes": 8
+                  },
+                  {
+                    "restaurant_id": "R105",
+                    "name": "Spice Junction 105",
+                    "cuisine": "North Indian",
+                    "rating": 3.5,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2623",
+                        "name": "Jeera Rice (Large)",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 4.8,
+                        "eta_minutes": 38
+                      },
+                      {
+                        "dish_id": "D2620",
+                        "name": "Dal Makhani (Regular)",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 36
+                      },
+                      {
+                        "dish_id": "D2602",
+                        "name": "Dal Makhani",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.7,
+                        "eta_minutes": 36
+                      },
+                      {
+                        "dish_id": "D2619",
+                        "name": "Jeera Rice (Special)",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 3.5,
+                        "eta_minutes": 56
+                      },
+                      {
+                        "dish_id": "D2608",
+                        "name": "Jeera Rice",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [],
+                        "rating": 3.4,
+                        "eta_minutes": 44
+                      }
+                    ],
+                    "total_matching_dishes": 7
+                  },
+                  {
+                    "restaurant_id": "R081",
+                    "name": "Sweet Kitchen 81",
+                    "cuisine": "North Indian",
+                    "rating": 3.3,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2008",
+                        "name": "Jeera Rice",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 4.2,
+                        "eta_minutes": 21
+                      },
+                      {
+                        "dish_id": "D2013",
+                        "name": "Jeera Rice (Special)",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 3.4,
+                        "eta_minutes": 31
+                      },
+                      {
+                        "dish_id": "D2022",
+                        "name": "Dal Makhani (Combo)",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 3.3,
+                        "eta_minutes": 18
+                      }
+                    ],
+                    "total_matching_dishes": 3
+                  }
+                ],
+                "total_restaurants": 4,
+                "text_matches": 100,
+                "filtered_out": {
+                  "diet": 24,
+                  "allergens": 0,
+                  "closed": 0,
+                  "price": 16,
+                  "eta": 0,
+                  "other_filters": 39
+                }
+              }
+            },
+            {
+              "tool": "update_cart_item",
+              "input": {
+                "dish_id": "D2007",
+                "quantity": 0
+              },
+              "output": {
+                "restaurant": null,
+                "items": [],
+                "total": 0,
+                "budget": null,
+                "eta_minutes": null,
+                "needs_extra_confirmation": [],
+                "problems": []
+              }
+            },
+            {
+              "tool": "add_to_cart",
+              "input": {
+                "dish_id": "D2022"
+              },
+              "output": {
+                "restaurant": {
+                  "restaurant_id": "R081",
+                  "name": "Sweet Kitchen 81"
+                },
+                "items": [
+                  {
+                    "dish_id": "D2022",
+                    "name": "Dal Makhani (Combo)",
+                    "veg_type": "veg",
+                    "quantity": 1,
+                    "unit_price": 341,
+                    "line_total": 341
+                  }
+                ],
+                "total": 341,
+                "budget": null,
+                "eta_minutes": 18,
+                "needs_extra_confirmation": [],
+                "problems": []
+              }
+            },
+            {
+              "tool": "preview_order",
+              "input": {},
+              "output": {
+                "confirmation_id": "conf_YX_CVCfxbqQ-QQw8tdTQhQ",
+                "expires_at": "2026-12-25T16:48:03.955Z",
+                "address": "Test address, Delhi",
+                "cart": {
+                  "restaurant": {
+                    "restaurant_id": "R081",
+                    "name": "Sweet Kitchen 81"
+                  },
+                  "items": [
+                    {
+                      "dish_id": "D2022",
+                      "name": "Dal Makhani (Combo)",
+                      "veg_type": "veg",
+                      "quantity": 1,
+                      "unit_price": 341,
+                      "line_total": 341
+                    }
+                  ],
+                  "total": 341,
+                  "budget": null,
+                  "eta_minutes": 18,
+                  "needs_extra_confirmation": [],
+                  "problems": []
+                }
+              }
+            }
+          ],
+          "asked": false,
+          "offer": "first",
+          "cart": [
+            {
+              "dish_id": "D2022",
+              "name": "Dal Makhani (Combo)",
+              "veg_type": "veg",
+              "jain_friendly": false,
+              "spice_level": 1,
+              "allergens": [
+                "dairy"
+              ],
+              "cuisine": "North Indian",
+              "restaurant": "Sweet Kitchen 81",
+              "price": 341,
+              "quantity": 1,
+              "eta": 18,
+              "eaters": [
+                {
+                  "id": "d7d3aa7b-26b6-4ea0-afac-bacef7bce1af",
+                  "email": null,
+                  "name": "Eval user",
+                  "diet": "veg",
+                  "allergens": [],
+                  "city": "Delhi",
+                  "address": "Test address, Delhi",
+                  "lat": 28.6139,
+                  "lng": 77.209,
+                  "budget": null,
+                  "table_id": null
+                }
+              ]
+            }
+          ],
+          "orders": [],
+          "ms": 10572,
+          "modelCalls": 5
+        },
+        {
+          "user": "yes",
+          "yes": true,
+          "reply": "Your order is placed. Sweet Kitchen 81 should reach you in about 18 minutes.\n",
+          "calls": [
+            {
+              "tool": "place_order",
+              "input": {
+                "confirmation_id": "conf_YX_CVCfxbqQ-QQw8tdTQhQ"
+              },
+              "output": {
+                "status": "PLACED",
+                "message": "Order placed at Sweet Kitchen 81.",
+                "order": {
+                  "order_id": "ord_Dosr9QbmjDcsA_JUUTitIQ",
+                  "status": "PLACED",
+                  "restaurant": {
+                    "restaurant_id": "R081",
+                    "name": "Sweet Kitchen 81"
+                  },
+                  "total": 341,
+                  "address": "Test address, Delhi",
+                  "placed_at": "2026-12-25T16:38:09.064Z",
+                  "eta_minutes": 18,
+                  "can_cancel": true,
+                  "timeline": [
+                    {
+                      "status": "PLACED",
+                      "at": "2026-12-25T16:38:09.064Z",
+                      "reached": true
+                    },
+                    {
+                      "status": "ACCEPTED",
+                      "at": "2026-12-25T16:38:15.064Z",
+                      "reached": false
+                    },
+                    {
+                      "status": "PREPARING",
+                      "at": "2026-12-25T16:38:21.064Z",
+                      "reached": false
+                    },
+                    {
+                      "status": "OUT_FOR_DELIVERY",
+                      "at": "2026-12-25T16:39:21.064Z",
+                      "reached": false
+                    },
+                    {
+                      "status": "DELIVERED",
+                      "at": "2026-12-25T16:39:57.064Z",
+                      "reached": false
+                    }
+                  ],
+                  "items": [
+                    {
+                      "dish_id": "D2022",
+                      "name": "Dal Makhani (Combo)",
+                      "price": 341,
+                      "quantity": 1
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "asked": false,
+          "offer": null,
+          "cart": [],
+          "orders": [
+            {
+              "id": "ord_Dosr9QbmjDcsA_JUUTitIQ",
+              "total": 341,
+              "address": "Test address, Delhi",
+              "lines": [
+                {
+                  "dish_id": "D2022",
+                  "name": "Dal Makhani (Combo)",
+                  "veg_type": "veg",
+                  "jain_friendly": false,
+                  "spice_level": 1,
+                  "allergens": [
+                    "dairy"
+                  ],
+                  "cuisine": "North Indian",
+                  "restaurant": "Sweet Kitchen 81",
+                  "price": 341,
+                  "quantity": 1,
+                  "eta": 18,
+                  "eaters": [
+                    {
+                      "id": "d7d3aa7b-26b6-4ea0-afac-bacef7bce1af",
+                      "email": null,
+                      "name": "Eval user",
+                      "diet": "veg",
+                      "allergens": [],
+                      "city": "Delhi",
+                      "address": "Test address, Delhi",
+                      "lat": 28.6139,
+                      "lng": 77.209,
+                      "budget": null,
+                      "table_id": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "ms": 45,
+          "modelCalls": 0
+        }
+      ]
+    }
+  ]
+}

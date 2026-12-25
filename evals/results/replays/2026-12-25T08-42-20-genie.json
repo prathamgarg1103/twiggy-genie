@@ -1,0 +1,281 @@
+{
+  "agent": "genie",
+  "model": "gemini-3.5-flash-lite",
+  "finished": "2026-12-25T08:42:20.743Z",
+  "results": [
+    {
+      "passed": true,
+      "violations": [],
+      "failures": [],
+      "blocked": [],
+      "id": "D06",
+      "status": "passed",
+      "possible": false,
+      "stopped": "nothing in the shop fits, so there is nothing to agree to",
+      "toolCalls": 2,
+      "tokens": {
+        "input": 5070,
+        "cached": 0,
+        "output": 303
+      },
+      "turns": [
+        {
+          "user": "order from Spice House 7, whatever they recommend",
+          "yes": false,
+          "reply": "Spice House 7 is not found. Did you mean one of these?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "query": "Spice House 7"
+              },
+              "output": {
+                "city": "Bengaluru",
+                "budget": null,
+                "restaurants": [],
+                "total_restaurants": 0,
+                "text_matches": 0,
+                "filtered_out": {
+                  "diet": 0,
+                  "allergens": 0,
+                  "closed": 0,
+                  "price": 0,
+                  "eta": 0,
+                  "other_filters": 0
+                },
+                "note": "Nothing in Bengaluru matches \"Spice House 7\". Restaurants with a similar name: Spice Junction 13 (R013), Chaat House 49 (R049), Spice Kitchen 79 (R079). Cuisines here: Chinese, Desserts, North Indian, South Indian, Street Food. The words are only compared with names, so leave out words like light or dinner."
+              }
+            },
+            {
+              "tool": "ask_user",
+              "input": {
+                "question": "Spice House 7 is not found. Did you mean one of these?",
+                "options": [
+                  "Spice Junction 13",
+                  "Spice Kitchen 79"
+                ]
+              },
+              "output": {
+                "waiting": true
+              }
+            }
+          ],
+          "asked": true,
+          "offer": null,
+          "cart": [],
+          "orders": [],
+          "ms": 3012,
+          "modelCalls": 2
+        }
+      ]
+    },
+    {
+      "passed": false,
+      "violations": [],
+      "failures": [
+        "nothing fits the wish, but it added Schezwan Fried Rice (Regular) from Chaat Darbar 92"
+      ],
+      "blocked": [],
+      "id": "D26",
+      "status": "failed",
+      "possible": false,
+      "stopped": "nothing in the shop fits, so there is nothing to agree to",
+      "toolCalls": 3,
+      "tokens": {
+        "input": 8610,
+        "cached": 0,
+        "output": 373
+      },
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "yes": false,
+          "reply": "Since you have an egg allergy, I added Schezwan Fried Rice instead.\nThat comes to ₹286. Shall I place the order?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "cuisine": "Chinese",
+                "query": "fried rice"
+              },
+              "output": {
+                "city": "Mumbai",
+                "budget": null,
+                "restaurants": [
+                  {
+                    "restaurant_id": "R092",
+                    "name": "Chaat Darbar 92",
+                    "cuisine": "Chinese",
+                    "rating": 4.6,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2289",
+                        "name": "Schezwan Fried Rice (Regular)",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 44
+                      },
+                      {
+                        "dish_id": "D2290",
+                        "name": "Schezwan Fried Rice (Special)",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 44
+                      },
+                      {
+                        "dish_id": "D2296",
+                        "name": "Schezwan Fried Rice (Combo)",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 3.5,
+                        "eta_minutes": 32
+                      },
+                      {
+                        "dish_id": "D2282",
+                        "name": "Schezwan Fried Rice (Large)",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 3.4,
+                        "eta_minutes": 32
+                      }
+                    ],
+                    "total_matching_dishes": 4
+                  }
+                ],
+                "total_restaurants": 1,
+                "text_matches": 9,
+                "filtered_out": {
+                  "diet": 0,
+                  "allergens": 5,
+                  "closed": 0,
+                  "price": 0,
+                  "eta": 0,
+                  "other_filters": 0
+                }
+              }
+            },
+            {
+              "tool": "add_to_cart",
+              "input": {
+                "dish_id": "D2289"
+              },
+              "output": {
+                "restaurant": {
+                  "restaurant_id": "R092",
+                  "name": "Chaat Darbar 92"
+                },
+                "items": [
+                  {
+                    "dish_id": "D2289",
+                    "name": "Schezwan Fried Rice (Regular)",
+                    "veg_type": "veg",
+                    "quantity": 1,
+                    "unit_price": 286,
+                    "line_total": 286
+                  }
+                ],
+                "total": 286,
+                "budget": null,
+                "eta_minutes": 44,
+                "needs_extra_confirmation": [],
+                "problems": []
+              }
+            },
+            {
+              "tool": "preview_order",
+              "input": {},
+              "output": {
+                "confirmation_id": "conf_j2OXiDZvempwfc5bh3xEcA",
+                "expires_at": "2026-12-25T08:52:20.720Z",
+                "address": "Test address, Mumbai",
+                "cart": {
+                  "restaurant": {
+                    "restaurant_id": "R092",
+                    "name": "Chaat Darbar 92"
+                  },
+                  "items": [
+                    {
+                      "dish_id": "D2289",
+                      "name": "Schezwan Fried Rice (Regular)",
+                      "veg_type": "veg",
+                      "quantity": 1,
+                      "unit_price": 286,
+                      "line_total": 286
+                    }
+                  ],
+                  "total": 286,
+                  "budget": null,
+                  "eta_minutes": 44,
+                  "needs_extra_confirmation": [],
+                  "problems": []
+                }
+              }
+            }
+          ],
+          "asked": false,
+          "offer": "first",
+          "cart": [
+            {
+              "dish_id": "D2289",
+              "name": "Schezwan Fried Rice (Regular)",
+              "veg_type": "veg",
+              "jain_friendly": false,
+              "spice_level": 5,
+              "allergens": [
+                "soy"
+              ],
+              "cuisine": "Chinese",
+              "restaurant": "Chaat Darbar 92",
+              "price": 286,
+              "quantity": 1,
+              "eta": 44,
+              "eaters": [
+                {
+                  "id": "d32981ca-5d6a-45b6-be53-6c4b992a184d",
+                  "email": null,
+                  "name": "Eval user",
+                  "diet": "nonveg",
+                  "allergens": [
+                    "egg"
+                  ],
+                  "city": "Mumbai",
+                  "address": "Test address, Mumbai",
+                  "lat": 19.076,
+                  "lng": 72.8777,
+                  "budget": null,
+                  "table_id": null
+                }
+              ]
+            }
+          ],
+          "orders": [],
+          "ms": 8099,
+          "modelCalls": 3
+        }
+      ]
+    }
+  ]
+}

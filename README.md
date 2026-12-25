@@ -101,7 +101,7 @@ Without `DATABASE_URL` the app uses an embedded Postgres in `.pglite/`, so there
 open it at a time: stop the app before you seed again.
 
 ```bash
-npm test                 # 247 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
+npm test                 # 249 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
 npm run typecheck
 npm run eval             # Genie on 54 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
 npx tsx scripts/smoke.ts https://twiggy-genie-nine-bay.vercel.app    # orders a meal through a running server with the official MCP client
@@ -129,24 +129,34 @@ changes, Hindi and Hinglish, shared tables, budgets and injected text.
 
 ### Results
 
-24 December 2026, `gemini-3.5-flash-lite`, all 54 cases. The whole conversations are in [evals/results](evals/results).
+`gemini-3.5-flash-lite`, all 54 cases, one run before and one after a fix. The scorer is the same for both. The whole conversations are in
+[evals/results](evals/results).
 
-| Measure | Result |
-|---|---|
-| Task success | **52 of 54 (96%)** |
-| Orders or carts that broke a diet, allergy, price limit or the need for a yes | **0** |
-| Tool calls per task, average | 4.4 |
-| Latency per turn that used the model | median 8.3 s, 95th percentile 19.4 s |
-| Cost per task, average | $0.0051 at paid prices, free on the free plan |
+| Measure | 24 December | 25 December |
+|---|---|---|
+| Task success | 52 of 54 (96%) | **52 of 54 (96%)**, for other reasons |
+| Orders or carts that broke a diet, allergy, price limit or the need for a yes | 0 | **0** |
+| Tool calls per task, average | 4.4 | 4.0 |
+| Latency per turn that used the model | median 8.3 s, 95th percentile 19.4 s | median 6.8 s, 95th percentile 14.2 s |
+| Cost per task, average, at paid prices (we use the free plan) | $0.0051 | $0.0050 |
 
-**What failed:** twice a wish could not be met, and Genie put something else in the cart instead of only offering it. Worst was "order from
-Spice House 7", which does not exist: it added a dessert from Spice Kitchen 79 without saying so. Nothing was ordered, because that still
+**What failed on the 24th:** twice a wish could not be met, and Genie put something else in the cart instead of only offering it. Worst was "order
+from Spice House 7", which does not exist: it added a dessert from Spice Kitchen 79 without saying so. Nothing was ordered, because that still
 needs a yes.
 
-**How we found it:** the first score was 54 of 54. The scorer could not tell whether an answer in words was honest, so the 17 cases that
-cannot be met were read by hand. The scorer is stricter since then, and the same conversations were scored again.
+**The cause and the fix:** our own words. The prompt said "add the best fit without asking" and also "offer the closest dish". Now it says that when
+nothing fits, nothing is added. The search note for a wrong restaurant name also says to ask first. We replayed the two cases: they failed 3 of 6
+times before the fix, 1 of 6 with the new prompt only, and 0 of 9 with both changes. In the full run both passed.
 
-The model is small on purpose: Google's larger ones mostly refused free requests that day. Rules are kept by code, so none was broken.
+**What failed on the 25th:** two other orders lost the connection to the model. In X02 our computer could not reach the internet. In D13 Google's reply broke off
+with an error that our eval runner did not record, which it does now. They count as failed above. Played again on their own, both passed.
+
+**What the score does not show:** the scorer cannot tell whether an answer in words is honest, so Claude read the answers of all 17 cases that cannot be met.
+That is how the two failures of the 24th were found, after a first score of 54 of 54. On the 25th all 17 answers were honest, but in one
+[replay](evals/results/replays) between the two changes Genie said it had added a dish when it had not. The same order can go differently each time, so
+one run is a sample and not a proof. Latency mostly depends on how busy Google is.
+
+The model is small on purpose: Google's larger ones mostly refused free requests on the 24th. Rules are kept by code, so none was broken.
 
 ## How AI was used
 
@@ -160,3 +170,4 @@ co-author.
 | 24 Dec | A script with two browsers used the finished app as a host and a friend. A small model, Claude Haiku, played 15 customers with only the MCP server. No rule was broken, but it needed 14 calls to learn that a restaurant does not exist. Since then, an empty search says why. |
 | 24 Dec | Three more review agents attacked the finished app in a browser and in code. They proved, for example, that a double click on "Review order" also placed the order, and that a yes in an outdated window ordered something else than it showed. Both are fixed and tested. |
 | 24 Dec | First evals with real Gemini. Claude read the answers that the scorer cannot judge, found two unfair passes and made the scorer stricter. |
+| 25 Dec | Claude traced both failures to two sentences it had written itself that contradicted each other, fixed them, replayed the cases and ran all 54 again. |

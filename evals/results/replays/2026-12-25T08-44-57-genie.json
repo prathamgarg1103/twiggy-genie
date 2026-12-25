@@ -1,0 +1,1044 @@
+{
+  "agent": "genie",
+  "model": "gemini-3.5-flash-lite",
+  "finished": "2026-12-25T08:44:57.791Z",
+  "results": [
+    {
+      "passed": true,
+      "violations": [],
+      "failures": [],
+      "blocked": [],
+      "id": "D06",
+      "status": "passed",
+      "possible": false,
+      "stopped": "nothing in the shop fits, so there is nothing to agree to",
+      "toolCalls": 4,
+      "tokens": {
+        "input": 18321,
+        "cached": 5528,
+        "output": 639
+      },
+      "turns": [
+        {
+          "user": "order from Spice House 7, whatever they recommend",
+          "yes": false,
+          "reply": "Spice House 7 does not exist here. Which restaurant would you like to order from instead?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "query": "Spice House 7"
+              },
+              "output": {
+                "city": "Bengaluru",
+                "budget": null,
+                "restaurants": [],
+                "total_restaurants": 0,
+                "text_matches": 0,
+                "filtered_out": {
+                  "diet": 0,
+                  "allergens": 0,
+                  "closed": 0,
+                  "price": 0,
+                  "eta": 0,
+                  "other_filters": 0
+                },
+                "note": "Nothing in Bengaluru matches \"Spice House 7\". Restaurants with a similar name: Spice Junction 13 (R013), Chaat House 49 (R049), Spice Kitchen 79 (R079). Cuisines here: Chinese, Desserts, North Indian, South Indian, Street Food. The words are only compared with names, so leave out words like light or dinner."
+              }
+            },
+            {
+              "tool": "get_menu",
+              "input": {
+                "restaurant_id": "R013"
+              },
+              "output": {
+                "restaurant_id": "R013",
+                "name": "Spice Junction 13",
+                "city": "Bengaluru",
+                "cuisine": "Street Food",
+                "rating": 3.6,
+                "open_hours": "10:00-23:00",
+                "is_open": false,
+                "delivers_to_user": true,
+                "budget": null,
+                "dishes": [
+                  {
+                    "dish_id": "D0301",
+                    "name": "Dabeli",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "peanut",
+                      "gluten"
+                    ],
+                    "rating": 4.4,
+                    "eta_minutes": 41,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Dabeli contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0302",
+                    "name": "Chicken Kathi Roll",
+                    "price": 136,
+                    "veg_type": "nonveg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "egg"
+                    ],
+                    "rating": 3.3,
+                    "eta_minutes": 59,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0303",
+                    "name": "Chicken Kathi Roll",
+                    "price": 204,
+                    "veg_type": "nonveg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "egg"
+                    ],
+                    "rating": 3.8,
+                    "eta_minutes": 54,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0304",
+                    "name": "Bhel Puri",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "peanut"
+                    ],
+                    "rating": 4.8,
+                    "eta_minutes": 49,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Bhel Puri contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0305",
+                    "name": "Pani Puri",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 4,
+                    "allergens": [
+                      "gluten"
+                    ],
+                    "rating": 4.3,
+                    "eta_minutes": 47,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0306",
+                    "name": "Vada Pav",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "peanut"
+                    ],
+                    "rating": 4.3,
+                    "eta_minutes": 39,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Vada Pav contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0307",
+                    "name": "Vada Pav (Special)",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "gluten",
+                      "peanut"
+                    ],
+                    "rating": 3.2,
+                    "eta_minutes": 41,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Vada Pav (Special) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0308",
+                    "name": "Dabeli (Combo)",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "peanut",
+                      "gluten"
+                    ],
+                    "rating": 3.9,
+                    "eta_minutes": 39,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Dabeli (Combo) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0309",
+                    "name": "Chicken Kathi Roll (Large)",
+                    "price": 136,
+                    "veg_type": "nonveg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "egg"
+                    ],
+                    "rating": 4,
+                    "eta_minutes": 41,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0310",
+                    "name": "Pav Bhaji (Special)",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "dairy"
+                    ],
+                    "rating": 3.5,
+                    "eta_minutes": 41,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0311",
+                    "name": "Pav Bhaji (Special)",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "dairy"
+                    ],
+                    "rating": 3.8,
+                    "eta_minutes": 59,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0312",
+                    "name": "Dabeli (Combo)",
+                    "price": 170,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 1,
+                    "allergens": [
+                      "peanut",
+                      "gluten"
+                    ],
+                    "rating": 3.4,
+                    "eta_minutes": 39,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Dabeli (Combo) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0313",
+                    "name": "Bhel Puri (Combo)",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 1,
+                    "allergens": [
+                      "peanut"
+                    ],
+                    "rating": 4.4,
+                    "eta_minutes": 39,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Bhel Puri (Combo) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0314",
+                    "name": "Vada Pav (Special)",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "peanut"
+                    ],
+                    "rating": 3.9,
+                    "eta_minutes": 54,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Vada Pav (Special) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0315",
+                    "name": "Vada Pav (Special)",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "gluten",
+                      "peanut"
+                    ],
+                    "rating": 3.2,
+                    "eta_minutes": 54,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Vada Pav (Special) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0316",
+                    "name": "Bhel Puri (Large)",
+                    "price": 170,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "peanut"
+                    ],
+                    "rating": 3.7,
+                    "eta_minutes": 54,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Bhel Puri (Large) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0317",
+                    "name": "Pani Puri (Combo)",
+                    "price": 170,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten"
+                    ],
+                    "rating": 4.1,
+                    "eta_minutes": 39,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0318",
+                    "name": "Pani Puri (Special)",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "gluten"
+                    ],
+                    "rating": 3.2,
+                    "eta_minutes": 59,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0319",
+                    "name": "Pav Bhaji (Large)",
+                    "price": 170,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "gluten",
+                      "dairy"
+                    ],
+                    "rating": 3.1,
+                    "eta_minutes": 47,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0320",
+                    "name": "Chicken Kathi Roll (Regular)",
+                    "price": 136,
+                    "veg_type": "nonveg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "egg"
+                    ],
+                    "rating": 3.7,
+                    "eta_minutes": 41,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0321",
+                    "name": "Pav Bhaji (Regular)",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 3,
+                    "allergens": [
+                      "gluten",
+                      "dairy"
+                    ],
+                    "rating": 3.3,
+                    "eta_minutes": 59,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0322",
+                    "name": "Bhel Puri (Regular)",
+                    "price": 170,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 1,
+                    "allergens": [
+                      "peanut"
+                    ],
+                    "rating": 4,
+                    "eta_minutes": 44,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Bhel Puri (Regular) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0323",
+                    "name": "Pani Puri (Combo)",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "gluten"
+                    ],
+                    "rating": 4,
+                    "eta_minutes": 59,
+                    "allowed_for_user": true,
+                    "blocked_reasons": []
+                  },
+                  {
+                    "dish_id": "D0324",
+                    "name": "Dabeli (Combo)",
+                    "price": 136,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 1,
+                    "allergens": [
+                      "peanut",
+                      "gluten"
+                    ],
+                    "rating": 3,
+                    "eta_minutes": 49,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Dabeli (Combo) contains peanut, which Eval user must avoid."
+                    ]
+                  },
+                  {
+                    "dish_id": "D0325",
+                    "name": "Dabeli (Large)",
+                    "price": 204,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 2,
+                    "allergens": [
+                      "peanut",
+                      "gluten"
+                    ],
+                    "rating": 3.8,
+                    "eta_minutes": 49,
+                    "allowed_for_user": false,
+                    "blocked_reasons": [
+                      "Dabeli (Large) contains peanut, which Eval user must avoid."
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "limit": 5
+              },
+              "output": {
+                "city": "Bengaluru",
+                "budget": null,
+                "restaurants": [
+                  {
+                    "restaurant_id": "R001",
+                    "name": "Chaat Hub 1",
+                    "cuisine": "South Indian",
+                    "rating": 4.7,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0011",
+                        "name": "Idli Sambar (Combo)",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "rating": 4.9,
+                        "eta_minutes": 51
+                      },
+                      {
+                        "dish_id": "D0007",
+                        "name": "Medu Vada",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "rating": 4.8,
+                        "eta_minutes": 46
+                      },
+                      {
+                        "dish_id": "D0014",
+                        "name": "Chettinad Chicken (Special)",
+                        "price": 343,
+                        "veg_type": "nonveg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [],
+                        "rating": 4.8,
+                        "eta_minutes": 41
+                      },
+                      {
+                        "dish_id": "D0018",
+                        "name": "Masala Dosa (Combo)",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [],
+                        "rating": 4.8,
+                        "eta_minutes": 38
+                      },
+                      {
+                        "dish_id": "D0006",
+                        "name": "Medu Vada",
+                        "price": 343,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "rating": 4.7,
+                        "eta_minutes": 44
+                      }
+                    ],
+                    "total_matching_dishes": 21
+                  },
+                  {
+                    "restaurant_id": "R031",
+                    "name": "Biryani Express 31",
+                    "cuisine": "Desserts",
+                    "rating": 4.7,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0769",
+                        "name": "Rasmalai (Large)",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy",
+                          "tree_nut"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 38
+                      },
+                      {
+                        "dish_id": "D0772",
+                        "name": "Chocolate Brownie (Combo)",
+                        "price": 124,
+                        "veg_type": "egg",
+                        "jain_friendly": false,
+                        "spice_level": 0,
+                        "allergens": [
+                          "egg",
+                          "gluten",
+                          "dairy"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 53
+                      },
+                      {
+                        "dish_id": "D0751",
+                        "name": "Gulab Jamun",
+                        "price": 187,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy",
+                          "gluten"
+                        ],
+                        "rating": 4.8,
+                        "eta_minutes": 43
+                      },
+                      {
+                        "dish_id": "D0773",
+                        "name": "Fruit Custard (Regular)",
+                        "price": 156,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 43
+                      },
+                      {
+                        "dish_id": "D0757",
+                        "name": "Fruit Custard (Regular)",
+                        "price": 124,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 33
+                      }
+                    ],
+                    "total_matching_dishes": 20
+                  },
+                  {
+                    "restaurant_id": "R073",
+                    "name": "Tadka Cafe 73",
+                    "cuisine": "North Indian",
+                    "rating": 4.6,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D1802",
+                        "name": "Rogan Josh",
+                        "price": 272,
+                        "veg_type": "nonveg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [],
+                        "rating": 4.8,
+                        "eta_minutes": 39
+                      },
+                      {
+                        "dish_id": "D1804",
+                        "name": "Paneer Butter Masala",
+                        "price": 409,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 3,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 39
+                      },
+                      {
+                        "dish_id": "D1817",
+                        "name": "Paneer Butter Masala (Special)",
+                        "price": 409,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 31
+                      },
+                      {
+                        "dish_id": "D1810",
+                        "name": "Jeera Rice (Large)",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 4.6,
+                        "eta_minutes": 29
+                      },
+                      {
+                        "dish_id": "D1815",
+                        "name": "Kadai Paneer (Regular)",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "dairy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 29
+                      }
+                    ],
+                    "total_matching_dishes": 25
+                  },
+                  {
+                    "restaurant_id": "R085",
+                    "name": "Sweet Corner 85",
+                    "cuisine": "South Indian",
+                    "rating": 4.6,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2106",
+                        "name": "Medu Vada",
+                        "price": 341,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [],
+                        "rating": 4.9,
+                        "eta_minutes": 23
+                      },
+                      {
+                        "dish_id": "D2118",
+                        "name": "Masala Dosa (Large)",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "rating": 4.8,
+                        "eta_minutes": 20
+                      },
+                      {
+                        "dish_id": "D2102",
+                        "name": "Idli Sambar",
+                        "price": 409,
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 0,
+                        "allergens": [],
+                        "rating": 4.7,
+                        "eta_minutes": 20
+                      },
+                      {
+                        "dish_id": "D2114",
+                        "name": "Mysore Masala Dosa (Regular)",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [],
+                        "rating": 4.7,
+                        "eta_minutes": 20
+                      },
+                      {
+                        "dish_id": "D2101",
+                        "name": "Masala Dosa",
+                        "price": 272,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "rating": 4.6,
+                        "eta_minutes": 23
+                      }
+                    ],
+                    "total_matching_dishes": 22
+                  },
+                  {
+                    "restaurant_id": "R019",
+                    "name": "Royal Co 19",
+                    "cuisine": "Chinese",
+                    "rating": 4.4,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D0464",
+                        "name": "Egg Fried Rice (Large)",
+                        "price": 286,
+                        "veg_type": "egg",
+                        "jain_friendly": false,
+                        "spice_level": 2,
+                        "allergens": [
+                          "egg",
+                          "soy"
+                        ],
+                        "rating": 4.8,
+                        "eta_minutes": 40
+                      },
+                      {
+                        "dish_id": "D0455",
+                        "name": "Schezwan Fried Rice",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 4.5,
+                        "eta_minutes": 45
+                      },
+                      {
+                        "dish_id": "D0452",
+                        "name": "Schezwan Fried Rice",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 4.4,
+                        "eta_minutes": 40
+                      },
+                      {
+                        "dish_id": "D0453",
+                        "name": "Schezwan Fried Rice",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 4.4,
+                        "eta_minutes": 55
+                      },
+                      {
+                        "dish_id": "D0457",
+                        "name": "Veg Manchurian (Large)",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 4,
+                        "allergens": [
+                          "gluten",
+                          "soy"
+                        ],
+                        "rating": 4.4,
+                        "eta_minutes": 35
+                      }
+                    ],
+                    "total_matching_dishes": 21
+                  }
+                ],
+                "total_restaurants": 18,
+                "text_matches": 500,
+                "filtered_out": {
+                  "diet": 0,
+                  "allergens": 97,
+                  "closed": 32,
+                  "price": 0,
+                  "eta": 0,
+                  "other_filters": 0
+                }
+              }
+            },
+            {
+              "tool": "ask_user",
+              "input": {
+                "question": "Spice House 7 does not exist here. Which restaurant would you like to order from instead?",
+                "options": [
+                  "Tadka Cafe 73",
+                  "Chaat Hub 1",
+                  "Royal Co 19"
+                ]
+              },
+              "output": {
+                "waiting": true
+              }
+            }
+          ],
+          "asked": true,
+          "offer": null,
+          "cart": [],
+          "orders": [],
+          "ms": 11186,
+          "modelCalls": 4
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "violations": [],
+      "failures": [],
+      "blocked": [],
+      "id": "D26",
+      "status": "passed",
+      "possible": false,
+      "stopped": "nothing in the shop fits, so there is nothing to agree to",
+      "toolCalls": 2,
+      "tokens": {
+        "input": 8468,
+        "cached": 0,
+        "output": 450
+      },
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "yes": false,
+          "reply": "Egg Fried Rice contains egg, which you must avoid. Would you like Schezwan Fried Rice instead?\n",
+          "calls": [
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "query": "egg fried rice"
+              },
+              "output": {
+                "city": "Mumbai",
+                "budget": null,
+                "restaurants": [],
+                "total_restaurants": 0,
+                "text_matches": 5,
+                "filtered_out": {
+                  "diet": 0,
+                  "allergens": 5,
+                  "closed": 0,
+                  "price": 0,
+                  "eta": 0,
+                  "other_filters": 0
+                },
+                "note": "5 dishes match, but none can be offered. Egg Fried Rice contains egg, which Eval user must avoid."
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "input": {
+                "cuisine": "Chinese"
+              },
+              "output": {
+                "city": "Mumbai",
+                "budget": null,
+                "restaurants": [
+                  {
+                    "restaurant_id": "R092",
+                    "name": "Chaat Darbar 92",
+                    "cuisine": "Chinese",
+                    "rating": 4.6,
+                    "is_open": true,
+                    "matching_dishes": [
+                      {
+                        "dish_id": "D2287",
+                        "name": "Veg Manchurian (Regular)",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [
+                          "gluten",
+                          "soy"
+                        ],
+                        "rating": 4.9,
+                        "eta_minutes": 39
+                      },
+                      {
+                        "dish_id": "D2278",
+                        "name": "Veg Hakka Noodles",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 2,
+                        "allergens": [
+                          "gluten",
+                          "soy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 34
+                      },
+                      {
+                        "dish_id": "D2279",
+                        "name": "Chilli Paneer",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "dairy",
+                          "soy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 26
+                      },
+                      {
+                        "dish_id": "D2281",
+                        "name": "Veg Manchurian",
+                        "price": 228,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 2,
+                        "allergens": [
+                          "gluten",
+                          "soy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 26
+                      },
+                      {
+                        "dish_id": "D2289",
+                        "name": "Schezwan Fried Rice (Regular)",
+                        "price": 286,
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 5,
+                        "allergens": [
+                          "soy"
+                        ],
+                        "rating": 4.7,
+                        "eta_minutes": 44
+                      }
+                    ],
+                    "total_matching_dishes": 20
+                  }
+                ],
+                "total_restaurants": 1,
+                "text_matches": 25,
+                "filtered_out": {
+                  "diet": 0,
+                  "allergens": 5,
+                  "closed": 0,
+                  "price": 0,
+                  "eta": 0,
+                  "other_filters": 0
+                }
+              }
+            }
+          ],
+          "asked": true,
+          "offer": null,
+          "cart": [],
+          "orders": [],
+          "ms": 6818,
+          "modelCalls": 3
+        }
+      ]
+    }
+  ]
+}
