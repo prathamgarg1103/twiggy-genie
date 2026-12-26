@@ -84,7 +84,15 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
     }
   }, [load, router]);
 
-  const { setMessages } = chat;
+  const { setMessages, clearError } = chat;
+  // The connection broke in the middle of a reply. The server still finishes and saves it, so drop the half
+  // that arrived and wait for the whole, as after a reload.
+  const cut = chat.error instanceof TypeError && chat.messages.at(-1)?.role === "assistant";
+  useEffect(() => {
+    if (!cut) return;
+    setMessages((messages) => messages.slice(0, -1));
+    clearError();
+  }, [cut, setMessages, clearError]);
   useEffect(() => {
     if (!waiting) return;
     const since = Date.now();
