@@ -1,6 +1,7 @@
 import { readUIMessageStream, simulateReadableStream, type LanguageModel } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { maxDuration } from "../app/api/chat/route";
 import type { Db } from "../src/db/client";
 import { pendingConfirmation, PREVIEW_REQUEST } from "../src/genie/confirm";
 import { loadMessages } from "../src/genie/history";
@@ -311,6 +312,20 @@ describe("when things go wrong", () => {
     expect(model.doStreamCalls).toHaveLength(10);
     expect(words(reply)).toMatch(/I could not finish that\. The cart has 1 × /);
     expect(tools(reply).at(-1)).toBe("tool-preview_order");
+  });
+
+  it("gives up on a model that never answers, before the host stops the turn", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // The same clock, a thousand times faster.
+    const inTime = AbortSignal.timeout.bind(AbortSignal);
+    const clock = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => inTime(ms / 1000));
+    const silent = new MockLanguageModelV4({
+      doStream: ({ abortSignal }) =>
+        new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
+    });
+    expect(words(await send("add it", silent))).toContain("Your cart is safe");
+    expect(clock.mock.calls[0]![0]).toBeLessThanOrEqual((maxDuration - 10) * 1000);
+    expect(await loadMessages(db, user.id)).toHaveLength(2);
   });
 
   it("never sends an empty reply", async () => {

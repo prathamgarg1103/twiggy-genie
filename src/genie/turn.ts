@@ -33,6 +33,11 @@ export interface TurnInput {
 type Writer = UIMessageStreamWriter<GenieMessage>;
 
 const MAX_STEPS = 10;
+/**
+ * All model calls of a turn together. The slowest turn of the evals took 28 seconds. The host stops the
+ * function after 60, so this leaves 10 to say what happened, show the order and save the reply.
+ */
+const MODEL_MS = 50_000;
 
 /** Refusals of a yes that a fresh preview puts right. */
 const STALE = {
@@ -215,6 +220,7 @@ async function askModel(
     tools,
     stopWhen: [isStepCount(MAX_STEPS), hasToolCall("ask_user")],
     maxRetries: 1,
+    timeout: MODEL_MS,
     providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
     prepareStep: () => {
       stats.model_calls += 1;
@@ -237,8 +243,8 @@ async function askModel(
   for await (const chunk of chunks) {
     if (chunk.type === "text-start") openText = chunk.id;
     if (chunk.type === "text-end") openText = null;
-    // A model failure becomes a sentence below, so the reply stays readable and is saved.
-    if (chunk.type === "error") failed = true;
+    // A model failure becomes a sentence below, so the reply stays readable and is saved. "abort" means the time was up.
+    if (chunk.type === "error" || chunk.type === "abort") failed = true;
     else writer.write(chunk);
   }
   if (openText) writer.write({ type: "text-end", id: openText });
