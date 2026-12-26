@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { TableSideProps } from "@/components/contract";
+import { SeatSomeone } from "@/components/door/seat-someone";
 import { Button } from "@/components/ui";
 import { explain } from "./dishes";
 import { Chair } from "./drawings";
@@ -8,18 +9,21 @@ import css from "./far-side.module.css";
 /** Six people fit around the table. The server enforces it, this only hides the chair. */
 const MAX_SEATS = 6;
 
-type FarSideProps = Pick<TableSideProps, "table" | "onInvite" | "onLeave" | "onRemoveGuest"> & { children: ReactNode };
+type FarSideProps = Pick<TableSideProps, "table" | "onInvite" | "onSeat" | "onLeave" | "onRemoveGuest"> & {
+  children: ReactNode;
+};
 
 /**
  * The far edge of the table: the empty chair for one more friend, and the way out. Then the cloth, with the invite link
  * lying on it when it is open. `children` is everything else on the cloth.
  */
-export function FarSide({ table, onInvite, onLeave, onRemoveGuest, children }: FarSideProps) {
+export function FarSide({ table, onInvite, onSeat, onLeave, onRemoveGuest, children }: FarSideProps) {
   const isAlone = table.seats.length === 1;
   const [open, setOpen] = useState<"invite" | "leave" | null>(table.invite_code && isAlone ? "invite" : null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seated, setSeated] = useState(table.seats.length);
+  const [seating, setSeating] = useState(false);
 
   // Somebody used the link, so the note can leave the table. The empty chair brings it back.
   if (seated !== table.seats.length) {
@@ -69,12 +73,25 @@ export function FarSide({ table, onInvite, onLeave, onRemoveGuest, children }: F
             {error}
           </p>
         )}
-        {open === "invite" && table.invite_code && <Invitation code={table.invite_code} onClose={() => setOpen(null)} />}
+        {open === "invite" && table.invite_code && (
+          <Invitation
+            code={table.invite_code}
+            onSeat={table.is_host ? () => setSeating(true) : undefined}
+            onClose={() => setOpen(null)}
+          />
+        )}
+        {seating && (
+          <SeatSomeone
+            diet={table.seats.find((seat) => seat.is_you)!.diet}
+            onSeat={onSeat}
+            onClose={() => setSeating(false)}
+          />
+        )}
         {open === "leave" && table.invite_code && (
           <section className={css.note} aria-label={leave}>
             <p>
               {table.is_host
-                ? "Close the table for everyone? Shared dishes are removed. Your friends keep their own dishes."
+                ? "Close the table for everyone? Shared dishes are removed, and so are the dishes of people you seated yourself. Friends who used the link keep theirs."
                 : "Leave this table? Your own dishes come with you."}
             </p>
             <div className={css.actions}>
@@ -107,7 +124,8 @@ export function FarSide({ table, onInvite, onLeave, onRemoveGuest, children }: F
   );
 }
 
-function Invitation({ code, onClose }: { code: string; onClose(): void }) {
+/** `onSeat` opens the form to seat somebody by hand. Only the host has it. */
+function Invitation({ code, onSeat, onClose }: { code: string; onSeat?(): void; onClose(): void }) {
   // The server cannot know the address in the address bar or whether this browser can share, so ask after loading.
   const [browser, setBrowser] = useState({ origin: "", canShare: false });
   useEffect(() => setBrowser({ origin: location.origin, canShare: "share" in navigator }), []);
@@ -146,6 +164,16 @@ function Invitation({ code, onClose }: { code: string; onClose(): void }) {
         </Button>
       </div>
       <p role="status">{said}</p>
+      {onSeat && (
+        <>
+          <p>
+            <strong>Or seat someone yourself,</strong> such as a parent or a child. You choose for them and pay for them.
+          </p>
+          <div className={css.actions}>
+            <Button onClick={onSeat}>Seat someone</Button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

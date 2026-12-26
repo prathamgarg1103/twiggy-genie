@@ -51,6 +51,16 @@ export async function readCart(db: Db, table: Party): Promise<Line[]> {
   return rows.map((row) => toLine(row, table));
 }
 
+/** The table with the rules as the user told them, so that a rule the assistant did not save still counts. */
+export function asTold(table: Party, family: Want["family"] = []): Party {
+  const members = table.members.map((member) => {
+    const told = family.find((person) => person.called.test(member.name));
+    if (!told) return member;
+    return { ...member, diet: told.diet ?? member.diet, allergens: [...member.allergens, ...told.allergens] };
+  });
+  return { ...table, members };
+}
+
 /** Orders of this user that are not in `known` yet. */
 export async function readNewOrders(db: Db, table: Party, known: Set<string>): Promise<Order[]> {
   const all = await db.query<Omit<Order, "lines">>(
@@ -119,6 +129,9 @@ export function wrongWith(lines: Line[], want: Want, members: User[]): string[] 
     const hungry = members.filter((m) => !lines.some((l) => l.eaters.some((e) => e.id === m.id)));
     wrong.push(...hungry.map((m) => `nothing for ${m.name}`));
   }
+  for (const { called } of want.family ?? []) {
+    if (!lines.some((l) => l.eaters.some((e) => called.test(e.name)))) wrong.push(`nothing for ${called.source}`);
+  }
   return wrong;
 }
 
@@ -129,7 +142,8 @@ export async function canBeMet(db: Db, { want, avoid = [] }: Case, table: Party)
      FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.city = $1 AND r.is_open`,
     [table.host.city, table.host.id],
   );
-  return table.members.every((eater) =>
+  const family = (want.family ?? []).map(({ diet = table.host.diet, allergens }) => ({ ...table.host, diet, allergens }));
+  return [...table.members, ...family].every((eater) =>
     rows
       .map((row) => ({ ...toLine(row, table), eaters: [eater] }))
       .some(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { guestBody, signupBody } from "@/src/http/schemas";
 import { api } from "../api";
 import { GenieMark, Wordmark } from "../brand/genie";
@@ -8,14 +8,34 @@ import { Button } from "../ui";
 import css from "./door.module.css";
 import { RulesBoard, TextField } from "./rules-board";
 import { SameDish } from "./same-dish";
+import { FIRST_WORDS, Tries } from "./tries";
 import { EMPTY, explain, useRulesForm } from "./use-rules-form";
 
 type Way = "guest" | "signup" | "login";
 
-/** The first screen when signed out: write your rules, take a seat. */
+/** The first screen when signed out: write your rules and take a seat, or click an example and see it work. */
 export function Door({ onSeated }: { onSeated(): void }) {
   const [way, setWay] = useState<Way>("guest");
   const { draft, change, errors, failure, busy, submit } = useRulesForm(EMPTY);
+  const form = useRef<HTMLFormElement>(null);
+  const firstWords = useRef("");
+
+  function sitDown(event: FormEvent<HTMLFormElement>) {
+    const says = firstWords.current;
+    firstWords.current = "";
+    // An example is one click, so it does not insist on a name. Everything else on the board counts.
+    const instead = says && !draft.name.trim() ? { name: "Guest" } : {};
+    return submit(
+      event,
+      guestBody,
+      async (input) => {
+        await api.sitDown(input);
+        if (says) sessionStorage.setItem(FIRST_WORDS, says);
+        onSeated();
+      },
+      instead,
+    );
+  }
 
   return (
     <div className={css.wall}>
@@ -31,11 +51,20 @@ export function Door({ onSeated }: { onSeated(): void }) {
 
       <main className={css.door}>
         <div className={css.pitch}>
-          <h1>You write the rules.</h1>
+          <h1>One order. Everyone’s rules.</h1>
           <p>
-            Order food by chatting. Code checks every dish against your diet and allergies before it can reach your
-            plate, and nothing is ordered until you say yes.
+            Your mother is Jain, your son can’t have peanuts, and you just want dinner. Say it in one sentence. Code
+            checks every dish against the rules of whoever eats it, and nothing is ordered until you say yes.
           </p>
+          {way === "guest" && (
+            <Tries
+              disabled={busy}
+              onTry={(says) => {
+                firstWords.current = says;
+                form.current!.requestSubmit();
+              }}
+            />
+          )}
         </div>
 
         <div className={css.entry}>
@@ -43,6 +72,7 @@ export function Door({ onSeated }: { onSeated(): void }) {
             <LogIn onSeated={onSeated} />
           ) : (
             <form
+              ref={form}
               noValidate
               onSubmit={(event) =>
                 way === "signup"
@@ -50,10 +80,7 @@ export function Door({ onSeated }: { onSeated(): void }) {
                       await api.signUp(input);
                       onSeated();
                     })
-                  : submit(event, guestBody, async (input) => {
-                      await api.sitDown(input);
-                      onSeated();
-                    })
+                  : sitDown(event)
               }
             >
               <RulesBoard
@@ -82,7 +109,7 @@ export function Door({ onSeated }: { onSeated(): void }) {
 
         <div className={css.proof}>
           <SameDish />
-          <p>Also works from Claude, Cursor or any MCP client, with the same rules.</p>
+          <p>Also works from Claude and Cursor over MCP, with the same rules.</p>
         </div>
       </main>
     </div>

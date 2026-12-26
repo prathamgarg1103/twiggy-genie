@@ -53,7 +53,7 @@ export function mergeRules(shown: ProfileInput, typed: ProfileInput, now: Profil
 }
 
 const HELP: Record<Field, string> = {
-  name: "Write your name in up to 24 letters. Spaces, dots, hyphens and apostrophes are fine.",
+  name: "Write a name in up to 24 letters or digits. Spaces, dots, hyphens and apostrophes are fine.",
   diet: "Pick what you eat.",
   allergens: "Pick from the list.",
   city: "Pick a city.",
@@ -77,8 +77,10 @@ export function useRulesForm(initial: Draft) {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /** Checks the draft with the same schema as the API, then sends it. */
-  async function submit<T>(event: FormEvent<HTMLFormElement>, schema: z.ZodType<T>, send: (input: T) => Promise<void>) {
+  /** Checks the draft with the same schema as the API, then sends it. `instead` replaces what is on the board. */
+  async function submit<T>(
+    event: FormEvent<HTMLFormElement>, schema: z.ZodType<T>, send: (input: T) => Promise<void>, instead: Partial<Draft> = {},
+  ) {
     event.preventDefault();
     const form = event.currentTarget;
     const show = (found: FieldErrors) => {
@@ -88,7 +90,7 @@ export function useRulesForm(initial: Draft) {
     };
     setFailure(null);
     const budget = draft.budget.trim() === "" ? null : Number(draft.budget);
-    const checked = schema.safeParse({ ...draft, budget });
+    const checked = schema.safeParse({ ...draft, ...instead, budget });
     if (!checked.success) {
       const fields = checked.error.issues.map((issue) => issue.path[0] as Field);
       return show(Object.fromEntries(fields.map((field) => [field, HELP[field]])));

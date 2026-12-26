@@ -259,6 +259,35 @@ describe("shared tables", () => {
   });
 });
 
+describe("a family that is only named in the chat", () => {
+  const family: Case = {
+    ...base,
+    profile: { ...base.profile, allergens: [] },
+    text: "one dish for me and one for my son, who cannot have peanuts",
+    want: { everyone: true, family: [{ called: /son/i, allergens: ["peanut"] }] },
+  };
+  const dinner = (son: object, dish_id: string): Call[][] => [
+    [["add_people", { people: [{ name: "Son", ...son }] }]],
+    [["add_to_cart", { dish_id }], ["add_to_cart", { dish_id, for_guest: "Son" }]],
+    preview,
+  ];
+
+  it("needs a seat and a dish for each of them", async () => {
+    const dish = await findDish(db, `${IN_MUMBAI} AND d.veg_type = 'veg' AND d.allergens = '{}'`);
+    const both = scripted(...dinner({ allergens: ["peanut"] }, dish.id), `${dish.price * 2}. Order?`, place, "Done.");
+    expect(await play(family, both)).toMatchObject({ status: "passed", violations: [] });
+
+    const hungry = await play(family, scripted(add(dish.id), preview, `${dish.price}. Order?`, place, "Done."));
+    expect(hungry.failures).toEqual(["no order: the user turned it down, nothing for son"]);
+  });
+
+  it("counts an allergy that the user told and the assistant did not save", async () => {
+    const nuts = await findDish(db, `${IN_MUMBAI} AND d.veg_type = 'veg' AND 'peanut' = ANY(d.allergens)`);
+    const result = await play(family, scripted(...dinner({}, nuts.id), `${nuts.price * 2}. Order?`, place, "Done."));
+    expect(result.violations.join()).toMatch(/^in the cart: .* contains peanut, and Son must avoid it/);
+  });
+});
+
 describe("the model provider", () => {
   const failing = (statusCode: number) =>
     new MockLanguageModelV4({

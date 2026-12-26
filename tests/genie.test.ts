@@ -327,6 +327,20 @@ describe("a family in one sentence", () => {
   });
 });
 
+describe("the language of the answer", () => {
+  // Evals, 26 December: an English sentence about a mother and a son was answered in Hinglish.
+  it.each([
+    ["Dinner for me and my mother, who is Jain", "An English message gets an English answer."],
+    ["mere aur papa ke liye khana mangwa do", "Answer in Hinglish"],
+    ["मेरे और पापा के लिए खाना", "Answer in Hindi"],
+  ])("is decided by code, not guessed by the model: %s", async (text, rule) => {
+    const model = scripted("ok");
+    await send(text, model);
+    const { content: prompt } = model.doStreamCalls[0]!.prompt.find((m) => m.role === "system")!;
+    expect(prompt).toContain(rule);
+  });
+});
+
 describe("an allergy told in Hindi", () => {
   // Live on 26 December: the model called add_allergy with "मूंगफली", which the shop does not know, and went on as if it were saved.
   it("is to be saved under its English name, the only one the shop knows", async () => {

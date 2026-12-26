@@ -3,9 +3,11 @@ import type { GenieMessage } from "./types";
 
 /**
  * The few sentences that code says without asking the model, in the user's language.
- * Everything else Genie says comes from the model, which already answers in kind.
+ * Everything else Genie says comes from the model.
  */
 export interface Phrases {
+  /** What the model is told about the language of its own words. */
+  toModel: string;
   ask(total: string): string;
   placed(place: string, minutes: number): string;
   alreadyPlaced: string;
@@ -30,6 +32,7 @@ type Language = "english" | "hinglish" | "hindi";
 
 export const PHRASES: Record<Language, Phrases> = {
   english: {
+    toModel: "Answer in the language and script of the user's last message. An English message gets an English answer.",
     ask: (total) => `That comes to ${total}. Shall I place the order?`,
     placed: (place, minutes) => `Your order is placed. ${place} should reach you in about ${minutes} minutes.`,
     alreadyPlaced: "That order is already placed. It was not ordered twice.",
@@ -49,6 +52,7 @@ export const PHRASES: Record<Language, Phrases> = {
     cartHas: (dishes, total) => `The cart has ${dishes}, ${total} in all.`,
   },
   hinglish: {
+    toModel: "Answer in Hinglish, as the user writes: Hindi in Latin letters.",
     ask: (total) => `Total ${total} hua. Order kar doon?`,
     placed: (place, minutes) => `Order ho gaya. ${place} se khana kareeb ${minutes} minute mein aa jayega.`,
     alreadyPlaced: "Yeh order pehle hi ho chuka hai. Do baar nahi hua.",
@@ -68,6 +72,7 @@ export const PHRASES: Record<Language, Phrases> = {
     cartHas: (dishes, total) => `Cart mein ${dishes} hai, kul ${total}.`,
   },
   hindi: {
+    toModel: "Answer in Hindi in Devanagari, as the user writes.",
     ask: (total) => `कुल ${total} हुए। ऑर्डर कर दूँ?`,
     placed: (place, minutes) => `ऑर्डर हो गया। ${place} से खाना करीब ${minutes} मिनट में आ जाएगा।`,
     alreadyPlaced: "यह ऑर्डर पहले ही हो चुका है। दो बार नहीं हुआ।",

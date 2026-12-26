@@ -3,6 +3,7 @@ import { POST as postCart } from "../app/api/cart/route";
 import { GET as getInvite, POST as postInvite } from "../app/api/invites/[code]/route";
 import { GET as getEvents } from "../app/api/orders/[id]/events/route";
 import { GET as getMenuRoute } from "../app/api/restaurants/[id]/menu/route";
+import { POST as postPeople } from "../app/api/table/people/route";
 import { GET as getTable } from "../app/api/table/route";
 import type { Db } from "../src/db/client";
 import { addToCart, viewCart } from "../src/services/cart";
@@ -76,6 +77,24 @@ describe("the web routes", () => {
     // The name and the chair are free again, and the guest never learned where the host lives.
     const back = await joinAsGuest(db, invite, { ...guest, diet: "veg" });
     expect(back.address).toBe("Guest address, Bengaluru");
+  });
+
+  it("lets the host seat somebody by hand, with the same checks as Genie", async () => {
+    const asha = await person("Asha");
+    const cookie = `twiggy_session=${await issueToken(db, asha.id, "session")}`;
+    const seat = (body: object) =>
+      postPeople(
+        new Request("http://localhost/api/table/people", {
+          method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(body),
+        }),
+        { params: Promise.resolve({}) },
+      );
+    const son = { name: "Son", diet: "veg", allergens: ["peanut"] };
+    expect(await (await seat(son)).json()).toMatchObject({
+      is_host: true, seats: [{ name: "Asha" }, { ...son, amount: 0, is_you: false }],
+    });
+    expect((await seat({ ...son, allergens: ["penuts"] })).status).toBe(400);
+    expect((await seat({ ...son, name: "asha" })).status).toBe(400);
   });
 
   it("keeps a running order on the table, whatever happens next", async () => {

@@ -215,7 +215,7 @@ async function askModel(
   const result = streamText({
     model,
     system: systemPrompt({
-      user, cart, canAsk, instructions: shop.instructions, canPreview: shop.has("preview_order"),
+      user, cart, canAsk, language: phrases.toModel, instructions: shop.instructions, canPreview: shop.has("preview_order"),
     }),
     messages: await convertToModelMessages(recentMessages(messages), { tools, ignoreIncompleteToolCalls: true }),
     tools,

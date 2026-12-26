@@ -76,6 +76,13 @@ const FOR_ALL: Record<Meal, string> = {
   dinner: "Dinner for all of us from one place",
 };
 
+const FAMILY: Record<Meal, string> = {
+  breakfast: "Breakfast for me and my mother, who is Jain",
+  lunch: "Lunch for me and my mother, who is Jain",
+  snack: "Snacks for me and my mother, who is Jain",
+  dinner: "Dinner for me and my mother, who is Jain",
+};
+
 export function ideasFor(me: Me, table: TableView, hour: number): string[] {
   const place = table.cart.restaurant;
   if (place) {
@@ -96,6 +103,6 @@ export function ideasFor(me: Me, table: TableView, hour: number): string[] {
     (me.budget === null || idea.costs <= me.budget) &&
     dishViolations(idea.dish, { name: me.name, diet: me.diet, allergens: me.allergens }).length === 0;
   const english = [...IDEAS.filter(fits).map((idea) => idea.text), ...ANYONE];
-  if (table.invite_code !== null) english.unshift(FOR_ALL[meal]);
-  return [...english.slice(0, 3), HINGLISH[meal]];
+  const together = table.invite_code === null ? FAMILY[meal] : FOR_ALL[meal];
+  return [together, ...english.slice(0, 2), HINGLISH[meal]];
 }

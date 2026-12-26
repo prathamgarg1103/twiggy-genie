@@ -35,12 +35,12 @@ export function TextField({
 }
 
 /** The choices painted as rules, in the order they were asked. */
-function Lettering({ draft, withCity }: { draft: Draft; withCity: boolean }) {
+function Lettering({ draft, withCity, other }: { draft: Draft; withCity: boolean; other: boolean }) {
   const budget = Number(draft.budget);
   const name = draft.name.trim();
   return (
     <div className={css.lettering}>
-      <h2>{name ? `${name}’s rules` : "Your rules"}</h2>
+      <h2>{name ? `${name}’s rules` : other ? "Their rules" : "Your rules"}</h2>
       <ul>
         <li>{DIET_RULE[draft.diet]}</li>
         {ALLERGENS.filter((a) => draft.allergens.includes(a)).map((a) => (
@@ -48,7 +48,7 @@ function Lettering({ draft, withCity }: { draft: Draft; withCity: boolean }) {
         ))}
         {budget > 0 && <li>Ask me twice above ₹{budget.toLocaleString("en-IN")}.</li>}
         {withCity && <li>{draft.city} kitchens.</li>}
-        <li>No order without my yes.</li>
+        <li>{other ? "Their food is on me." : "No order without my yes."}</li>
       </ul>
     </div>
   );
@@ -58,17 +58,20 @@ function Lettering({ draft, withCity }: { draft: Draft; withCity: boolean }) {
  * The red enamel board. The left side repeats in paint what the right side asks,
  * so filling in the form and reading the promise are one thing.
  * `ask` lists the questions beyond name, diet, allergens and budget.
+ * `other` is for somebody the host seats: the same questions about them, without a budget, because the host pays.
  */
 export function RulesBoard({
   draft,
   errors,
   ask = [],
+  other = false,
   onChange,
   children,
 }: {
   draft: Draft;
   errors: FieldErrors;
   ask?: Extract<Field, "city" | "address" | "email" | "password">[];
+  other?: boolean;
   onChange(part: Partial<Draft>): void;
   children: ReactNode;
 }) {
@@ -83,12 +86,18 @@ export function RulesBoard({
   return (
     <div className={css.board}>
       <div className={css.enamel}>
-        <Lettering draft={draft} withCity={ask.includes("city")} />
+        <Lettering draft={draft} withCity={ask.includes("city")} other={other} />
         <div className={css.questions}>
-          <TextField label="Your name" autoComplete="given-name" maxLength={24} {...text("name")} />
+          <TextField
+            label={other ? "Who is it?" : "Your name"}
+            hint={other ? "Mother is fine" : undefined}
+            autoComplete={other ? "off" : "given-name"}
+            maxLength={24}
+            {...text("name")}
+          />
 
           <fieldset className={css.choices}>
-            <legend>I eat</legend>
+            <legend>{other ? "They eat" : "I eat"}</legend>
             {DIETS.map((diet) => (
               <label key={diet}>
                 <input type="radio" name="diet" checked={draft.diet === diet} onChange={() => onChange({ diet })} />
@@ -98,7 +107,7 @@ export function RulesBoard({
           </fieldset>
 
           <fieldset className={css.choices}>
-            <legend>Keep away from me</legend>
+            <legend>{other ? "Keep away from them" : "Keep away from me"}</legend>
             {ALLERGENS.map((a) => (
               <label key={a}>
                 <input
@@ -132,7 +141,9 @@ export function RulesBoard({
                 </select>
               </div>
             )}
-            <TextField label="Budget" hint="₹, optional" inputMode="numeric" autoComplete="off" {...text("budget")} />
+            {!other && (
+              <TextField label="Budget" hint="₹, optional" inputMode="numeric" autoComplete="off" {...text("budget")} />
+            )}
           </div>
 
           {ask.includes("address") && (

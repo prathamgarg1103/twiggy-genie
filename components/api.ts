@@ -3,6 +3,7 @@ import type { GenieMessage } from "@/src/genie/types";
 import type { CartView, OrderView } from "@/src/mcp/schemas";
 import type { City } from "@/src/domain/geo";
 import type { Diet } from "@/src/domain/rules";
+import type { PersonInput } from "@/src/services/table";
 import type { Me } from "./contract";
 
 /** An error the API explained. The message is written for people, so screens can show it as is. */
@@ -52,6 +53,7 @@ export const api = {
   table: () => call<TableView>("GET", "/api/table"),
   openTable: () => call<TableView>("POST", "/api/table"),
   leaveTable: () => call<TableView>("DELETE", "/api/table"),
+  seat: (person: PersonInput) => call<TableView>("POST", "/api/table/people", person),
   removeGuest: (name: string) => call<TableView>("POST", "/api/table/remove-guest", { name }),
   invite: (code: string) => call<InviteView>("GET", `/api/invites/${encodeURIComponent(code)}`),
   /** Someone already signed in joins as themselves and sends no body. A new guest sends who they are. */

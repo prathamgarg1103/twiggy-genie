@@ -9,7 +9,7 @@ import css from "./table-side.module.css";
 
 /** The right half of the app: the table seen from above, and the bill lying on it. */
 export function TableSide(props: TableSideProps) {
-  const { me, table, pending, order, busy, onSend, onQuantity, onInvite, onLeave, onRemoveGuest } = props;
+  const { me, table, pending, order, busy, onSend, onQuantity, onInvite, onSeat, onLeave, onRemoveGuest } = props;
   const { cart, seats } = table;
   const you = seats.find((seat) => seat.is_you)!;
   // Ordering empties the cart, so a cart with dishes in it is always a newer meal than the order.
@@ -19,7 +19,7 @@ export function TableSide(props: TableSideProps) {
 
   return (
     <div className={css.side}>
-      <FarSide table={table} onInvite={onInvite} onLeave={onLeave} onRemoveGuest={onRemoveGuest}>
+      <FarSide table={table} onInvite={onInvite} onSeat={onSeat} onLeave={onLeave} onRemoveGuest={onRemoveGuest}>
         <div className={css.table}>
           <Scene
             seats={seats}

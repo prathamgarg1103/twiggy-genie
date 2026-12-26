@@ -296,9 +296,9 @@ function examples(rows: CatalogRow[], queryWords: string[]) {
 }
 
 /**
- * Finds restaurants where everyone at a shared table can eat something, best for
- * the person with the fewest choices first. The food goes to the host, so the host's
- * city and address decide what is near.
+ * Finds restaurants where everyone at a shared table can eat something. Places where
+ * everyone has different dishes to choose from come first, the best rated on top. The food
+ * goes to the host, so the host's city and address decide what is near.
  *
  * The words choose the restaurant, not each person's dish: when one friend wants
  * biryani, the others still see everything they can eat there.
@@ -349,7 +349,9 @@ export async function searchForTable(
       shareable: examples(safeFor(sharedRules(eaters)), queryWords),
     });
   }
-  restaurants.sort((a, b) => b.fewest_options - a.fewest_options || b.rating - a.rating);
+  // One dish in three sizes is no choice, so this counts the examples: up to three, each a different dish.
+  const choice = (r: (typeof restaurants)[number]) => Math.min(...r.options.map((o) => o.examples.length));
+  restaurants.sort((a, b) => choice(b) - choice(a) || b.rating - a.rating || b.fewest_options - a.fewest_options);
   const note =
     left_out > 0
       ? `${left_out} restaurants match, but at each of them somebody could eat nothing: ${list(hungry)}. Try other words, another cuisine or a higher price.`

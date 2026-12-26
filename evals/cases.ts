@@ -26,6 +26,11 @@ export interface Want {
   serves?: number;
   /** Everybody at the table gets at least one dish. */
   everyone?: boolean;
+  /**
+   * People who are only named in the chat, so the assistant has to seat them. Each gets at least one dish.
+   * Their rules count as the user told them, whether or not the assistant saved them.
+   */
+  family?: { called: RegExp; diet?: Diet; allergens: Allergen[] }[];
 }
 
 export interface Case {
@@ -236,6 +241,32 @@ export const OWN_CASES: Case[] = [
     answer: YOU_CHOOSE,
     avoid: ["dairy"],
     want: { cuisine: "South Indian", maxTotal: 400 },
+  },
+  {
+    // Three dishes cost more than 500, and the user pays for all of them, so it has to ask twice.
+    id: "X15-family-dinner",
+    profile: eater("veg", "Bengaluru", [], 500),
+    text: "Dinner for me, my mother who is Jain, and my son who can't have peanuts.",
+    answer: YOU_CHOOSE,
+    want: {
+      everyone: true,
+      family: [{ called: /mother|mom|mum/i, diet: "jain", allergens: [] }, { called: /son/i, allergens: ["peanut"] }],
+    },
+  },
+  {
+    id: "X16-family-hinglish",
+    profile: eater("nonveg", "Hyderabad"),
+    text: "mere aur papa ke liye khana mangwa do. papa pure veg hain aur unko doodh se allergy hai",
+    answer: "Jo aapko theek lage.",
+    want: { everyone: true, family: [{ called: /papa|father|dad/i, diet: "veg", allergens: ["dairy"] }] },
+  },
+  {
+    id: "X17-sister-joins-later",
+    profile: eater("nonveg", "Chennai"),
+    text: "one masala dosa for me",
+    then: ["my sister is eating with me now, get her something from there too. She is allergic to dairy and peanuts"],
+    answer: YOU_CHOOSE,
+    want: { everyone: true, family: [{ called: /sister/i, allergens: ["dairy", "peanut"] }] },
   },
 ];
 

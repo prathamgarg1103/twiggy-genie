@@ -323,7 +323,7 @@ export const tableSearchOutput = {
         shareable: z.array(tableDish).describe("Up to 3 dishes that are safe for everyone at the table."),
       }),
     )
-    .describe("Only places where everyone can eat something, best for the person with the least choice first."),
+    .describe("Only places where everyone can eat something. Those with a real choice for everyone come first, best rated on top."),
   left_out: z.number().describe("Matching restaurants removed because at least one person could eat nothing there."),
   note: z.string().optional().describe("Only when nothing was found: why."),
 };

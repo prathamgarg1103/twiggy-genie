@@ -4,7 +4,7 @@ import { party } from "../src/services/table";
 import { createEvalUser, issueToken, userForToken } from "../src/services/users";
 import { metered, Meter, providerIsDown, startAgent, type AgentName } from "./agents";
 import type { Case } from "./cases";
-import { canBeMet, readCart, readNewOrders, wrongWith } from "./facts";
+import { asTold, canBeMet, readCart, readNewOrders, wrongWith } from "./facts";
 import { looked, offerIn, score, type Run, type Score, type Turn } from "./score";
 
 type Next = { say: string; yes?: boolean } | { stop: string };
@@ -88,7 +88,7 @@ export async function runCase({ db, test, agent, model, pace }: Setup): Promise<
     }
     const ms = Date.now() - start.at - (meter.pausedMs - start.paused);
     // Read after every turn: this is what the user would have in front of them now.
-    const now = await party(db, await userForToken(db, token));
+    const now = asTold(await party(db, await userForToken(db, token)), test.want.family);
     const cart = await readCart(db, now);
     const orders = await readNewOrders(db, now, known);
     orders.forEach((o) => known.add(o.id));

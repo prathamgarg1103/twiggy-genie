@@ -178,7 +178,7 @@ export function createMcpServer(db: Db, user: User, table: Party): McpServer {
       {
         title: "Find a restaurant for the whole table",
         description:
-          "Restaurants where every person at the table can eat something, best for the person with the fewest choices first. Use it before choosing dishes for several people.",
+          "Restaurants where every person at the table can eat something, best rated first, with dishes to add for each of them. Use it before choosing dishes for several people.",
         inputSchema: input(s.tableSearchInput),
         outputSchema: s.tableSearchOutput,
         annotations: readOnly,

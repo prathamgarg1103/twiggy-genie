@@ -2,6 +2,7 @@ import type { PendingConfirmation } from "@/src/genie/confirm";
 import type { GenieMessage } from "@/src/genie/types";
 import type { TableView } from "@/src/http/views";
 import type { CartView, OrderView } from "@/src/mcp/schemas";
+import type { PersonInput } from "@/src/services/table";
 import type { User } from "@/src/services/users";
 
 /** What each part of the screen receives. These parts only draw; the state lives in components/cafe.tsx. */
@@ -41,6 +42,8 @@ export interface TableSideProps {
   onQuantity(item: CartItem, quantity: number): Promise<void>;
   /** Opens a shared table. Afterwards table.invite_code is set and the link can be shown. */
   onInvite(): Promise<void>;
+  /** The host seats somebody who will not use the link, chooses for them and pays for them. */
+  onSeat(person: PersonInput): Promise<void>;
   /** A guest leaves. For the host, it closes the table for everyone. */
   onLeave(): Promise<void>;
   /** The host frees one friend's seat. */

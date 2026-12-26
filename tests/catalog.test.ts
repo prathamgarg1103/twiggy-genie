@@ -198,8 +198,9 @@ describe("search for a shared table", () => {
         for (const eater of eaters) expect(dishViolations(dish, eater)).toEqual([]);
       }
     }
-    const order = restaurants.map((r) => r.fewest_options);
-    expect(order).toEqual([...order].sort((a, b) => b - a));
+    // First the places where everyone has different dishes to choose from, and the best rated of those on top.
+    const rank = restaurants.map((r) => 10 * Math.min(...r.options.map((o) => o.examples.length)) + r.rating);
+    expect(rank).toEqual([...rank].sort((a, b) => b - a));
   });
   it("lets the words choose the restaurant, and still counts everything there", async () => {
     const host = await makeUser(db);

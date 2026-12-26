@@ -15,6 +15,7 @@ import { Chat } from "./chat/chat";
 import type { CartItem, Me } from "./contract";
 import { Connect } from "./door/connect";
 import { Settings } from "./door/settings";
+import { FIRST_WORDS } from "./door/tries";
 import { TableSide } from "./table/table-side";
 import { RuleTags, rupees } from "./ui";
 
@@ -148,6 +149,13 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
     setLost(false);
     chat.sendMessage({ text });
   };
+  // Somebody who clicked an example on the front page has just sat down. Now they say it.
+  useEffect(() => {
+    const says = sessionStorage.getItem(FIRST_WORDS);
+    if (!says) return;
+    sessionStorage.removeItem(FIRST_WORDS);
+    send(says);
+  }, []);
 
   return (
     <div className={css.cafe} data-side={side}>
@@ -220,6 +228,7 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
               await refresh();
             }}
             onInvite={() => load(api.openTable)}
+            onSeat={(person) => load(() => api.seat(person))}
             onLeave={() => load(api.leaveTable)}
             onRemoveGuest={(name) => load(() => api.removeGuest(name))}
           />
