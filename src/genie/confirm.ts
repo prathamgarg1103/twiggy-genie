@@ -61,6 +61,8 @@ export function pendingConfirmation(messages: GenieMessage[]): PendingConfirmati
   if (last?.role !== "assistant") return null;
   let pending: PendingConfirmation | null = null;
   for (const part of last.parts) {
+    // A refused change left the cart as it was, and a malformed question was never shown. Neither takes the preview back.
+    if (!("output" in part) || isRefusal(part.output as object)) continue;
     if (part.type === "tool-ask_user") return null;
     if (part.type === "tool-add_to_cart" || part.type === "tool-update_cart_item") pending = null;
     if (part.type === "tool-preview_order" && part.state === "output-available" && !isRefusal(part.output)) {

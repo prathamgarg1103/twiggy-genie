@@ -212,6 +212,14 @@ describe("only a plain yes to a live preview orders", () => {
     expect(next.doStreamCalls[0]!.tools!.map((t) => t.name)).not.toContain("ask_user");
   });
 
+  it("still means the order when a change after its preview was refused", async () => {
+    const tooMany: Step = [["add_to_cart", { dish_id: "D9999" }]];
+    const reply = await send("add it", scripted(add(), [["preview_order", {}]], tooMany, "That one does not exist."));
+    expect(words(reply)).toMatch(/Shall I place the order\?$/);
+    await send("yes", scripted("must not run"));
+    expect(await orderCount()).toBe(1);
+  });
+
   it("orders once when yes is tapped twice", async () => {
     await send("add it", scripted(add(), "Added."));
     await Promise.all([send("yes"), send("yes")]);
