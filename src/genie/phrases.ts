@@ -43,7 +43,7 @@ export const PHRASES: Record<Language, Phrases> = {
     shareOverBudget: "Someone's share is above their own budget.",
     askAgain: "Nothing is ordered yet. Do you still want it?",
     modelDown:
-      "I cannot think right now: the AI model behind me is over its limit or not answering. Your cart is safe, and it can still be ordered from the bill.",
+      "I cannot think right now: the AI model behind me is over its limit or not answering. Try again in a minute. Your cart is safe, and it can still be ordered from the bill.",
     unfinished: "I could not finish that.",
     cartEmpty: "The cart is empty.",
     cartHas: (dishes, total) => `The cart has ${dishes}, ${total} in all.`,
@@ -62,7 +62,7 @@ export const PHRASES: Record<Language, Phrases> = {
     shareOverBudget: "Kisi ka hissa unke apne budget se zyada hai.",
     askAgain: "Abhi kuch order nahi hua. Phir bhi mangwana hai?",
     modelDown:
-      "Abhi mera AI model jawab nahi de raha, ya uski limit khatam ho gayi hai. Aapka cart safe hai, aur bill se order ho sakta hai.",
+      "Abhi mera AI model jawab nahi de raha, ya uski limit khatam ho gayi hai. Ek minute baad phir se koshish kijiye. Aapka cart safe hai, aur bill se order ho sakta hai.",
     unfinished: "Yeh poora nahi ho paya.",
     cartEmpty: "Cart khaali hai.",
     cartHas: (dishes, total) => `Cart mein ${dishes} hai, kul ${total}.`,
@@ -81,7 +81,7 @@ export const PHRASES: Record<Language, Phrases> = {
     shareOverBudget: "किसी का हिस्सा उनके अपने बजट से ज़्यादा है।",
     askAgain: "अभी कुछ ऑर्डर नहीं हुआ। फिर भी मंगवाना है?",
     modelDown:
-      "अभी मेरा AI मॉडल जवाब नहीं दे रहा, या उसकी सीमा पूरी हो गई है। आपका कार्ट सुरक्षित है, और बिल से ऑर्डर हो सकता है।",
+      "अभी मेरा AI मॉडल जवाब नहीं दे रहा, या उसकी सीमा पूरी हो गई है। एक मिनट बाद फिर से कोशिश कीजिए। आपका कार्ट सुरक्षित है, और बिल से ऑर्डर हो सकता है।",
     unfinished: "यह पूरा नहीं हो पाया।",
     cartEmpty: "कार्ट खाली है।",
     cartHas: (dishes, total) => `कार्ट में ${dishes} है, कुल ${total}।`,

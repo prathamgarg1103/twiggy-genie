@@ -222,7 +222,8 @@ async function askModel(
     tools,
     // Not hasToolCall("ask_user"): a malformed question reaches nobody, so the model has to try again.
     stopWhen: [isStepCount(MAX_STEPS), () => asked],
-    maxRetries: 1,
+    // After 2, 4 and 8 seconds. The free plan allows 15 calls a minute for all visitors together, so waiting often helps.
+    maxRetries: 3,
     timeout: modelMs,
     providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
     prepareStep: () => {

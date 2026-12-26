@@ -1,4 +1,4 @@
-import { readUIMessageStream, simulateReadableStream, type LanguageModel } from "ai";
+import { APICallError, readUIMessageStream, simulateReadableStream, type LanguageModel } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { maxDuration } from "../app/api/chat/route";
@@ -335,6 +335,20 @@ describe("when things go wrong", () => {
     expect(words(reply)).toMatch(/I could not finish that\. The cart is empty\.$/);
   });
 
+  it("waits its turn when Google is over its limit for a moment", async () => {
+    const busy = new APICallError({
+      message: "quota", statusCode: 429, url: "x", requestBodyValues: {}, responseHeaders: { "retry-after-ms": "1" },
+    });
+    const model = scripted("Here I am.");
+    const answer = model.doStream;
+    let calls = 0;
+    model.doStream = async (options) => {
+      if (++calls <= 3) throw busy;
+      return answer(options);
+    };
+    expect(words(await send("hello", model))).toBe("Here I am.");
+  });
+
   it("gives up on a model that never answers, before the host stops the turn", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     // The same clock, a thousand times faster.
@@ -356,7 +370,7 @@ describe("when things go wrong", () => {
   it("says one honest sentence when the model fails, keeps the cart, and logs the cause", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const reply = await send("add it", scripted(add(), { failAfter: "Added a" }));
-    expect(words(reply)).toContain("Your cart is safe");
+    expect(words(reply)).toContain("Try again in a minute. Your cart is safe");
     expect(JSON.stringify(reply)).not.toContain("secret detail");
     expect(reply.parts.every((p) => p.type !== "text" || p.state === "done")).toBe(true);
     expect(tools(reply)).toEqual(["tool-add_to_cart", "tool-preview_order"]);
