@@ -124,6 +124,11 @@ A shared table is one cart that becomes one order from one restaurant. Everybody
 | Whose budget counts? | Each person's share against their own budget. Others learn *who* is over, never the amount of the budget. |
 | What if a friend changes a dish after the preview? | The fingerprint no longer matches, `place_order` answers `CART_CHANGED`, and the host sees a new preview. |
 
+A parent or a child will not use a link, so the host can seat them: in one sentence to Genie (`add_people`) or by hand. They become users
+without a login (`seated_by_host`), so every rule above holds for them as for anybody else. Two things differ. The host pays their share,
+and naming them again can add a rule but never remove one. A seat is better than a stricter search: with one filter for all, everybody
+would have to eat what the strictest person eats.
+
 Someone eating alone is a table for one, so there is no second code path to keep in step.
 
 Two people can press buttons at the same moment, so changing a cart and placing an order lock two rows, always in this order: your own
@@ -145,7 +150,7 @@ erDiagram
   orders ||--|{ order_items : contains
   users ||--o| chats : "talked to Genie"
 
-  users { uuid id text diet text[] allergens int budget uuid table_id }
+  users { uuid id text diet text[] allergens int budget uuid table_id bool seated_by_host }
   cart_items { uuid user_id "who eats it" text dish_id bool shared int quantity }
   confirmations { text id text fingerprint bool acknowledged timestamptz expires_at timestamptz used_at }
   orders { text id text confirmation_id "unique" int total timestamptz placed_at timestamptz cancelled_at }

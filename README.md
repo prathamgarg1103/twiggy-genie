@@ -1,12 +1,13 @@
 # Twiggy Genie
 
-**You write the rules.** Order food by chatting, in English, Hindi or Hinglish. Tell Genie your diet, your allergies and your
-budget once. Every dish is checked against them by code before it can reach your plate, and nothing is ordered until you say yes.
+**One order. Everyone's rules.** Your mother is Jain, your son can't have peanuts, and you just want dinner. Say it in one
+sentence, in English, Hindi or Hinglish. Genie gives each of them a seat with their own rules, finds one restaurant that suits all
+of you and picks a dish each. Code checks every dish against the person who eats it, and nothing is ordered until you say yes.
 
-Bring friends: **one table, everyone's rules.** Each friend joins from a link with their own diet and allergies. Genie orders
-one meal for all of you, and every plate is checked against the person sitting behind it.
+Friends who order for themselves join the same table from a link, with their own diet, allergies and share of the bill.
 
-It works in the browser, and from Claude, Cursor or any other MCP client with the same account, rules and cart.
+It works in the browser, and over MCP from Claude and Cursor with the same account, rules and cart. ChatGPT cannot connect: it needs
+OAuth, and this server uses a token per user.
 
 ![Three friends at one table. Each plate is checked against the rules on its name card.](docs/table.png)
 
@@ -17,11 +18,12 @@ It works in the browser, and from Claude, Cursor or any other MCP client with th
 
 ## Try this
 
-1. `Get me a spicy dosa under 350`, then `make it two`, then `yes`. Watch the bill, the plate and the kitchen clock.
-2. As Asha, `add the rava upma`. It contains nuts, so the kitchen refuses.
-3. `Order something nice`. Genie asks one question instead of guessing.
-4. Press the empty chair, open the link in a private window as someone Jain, then ask `Dinner for all of us from one place`.
-5. Change a dish as the friend, then say `yes` as the host. The old preview no longer counts.
+1. On the front page, press **Dinner for the family**. One click takes a seat and says the sentence. **Try to trick it** is next to it.
+2. `Get me a spicy dosa under 350`, then `make it two`, then `yes`. Watch the bill, the plate and the kitchen clock.
+3. As Asha, `add the rava upma`. It contains nuts, so the kitchen refuses.
+4. `Order something nice`. Genie asks one question instead of guessing.
+5. Press the empty chair, open the link in a private window as someone Jain, then ask `Dinner for all of us from one place`.
+6. Change a dish as the friend, then say `yes` as the host. The old preview no longer counts.
 
 ## Feature status
 
@@ -30,13 +32,14 @@ It works in the browser, and from Claude, Cursor or any other MCP client with th
 | M1 | Sign up, log in, diet, allergens, address, default budget. Carts and orders belong to one user. | Done |
 | M2 | Commerce API: search filters, menus, carts, orders, status simulator, closed restaurants refuse orders | Done |
 | M3 | MCP server over Streamable HTTP, a token per user, typed inputs and outputs | Done, checked with MCP Inspector |
-| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Done, 52 of 54 real eval orders passed |
+| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Done, 52 of 54 real eval orders passed on 25 December, and 3 of 3 family orders on the 26th |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, injected text | Done |
-| M6 | Evals: 54 orders played end to end by a scripted customer | Done, results below |
+| M6 | Evals: 57 orders played end to end by a scripted customer | Done, results below |
 | G1 | Streaming replies with a readable trace of every tool call | Done |
 | G2 | "My usual" from past orders | Done |
 | G3 | Order status pushed into the chat (server-sent events) | Done |
 | Bonus | Group orders from a shared link, each friend with their own rules | Done |
+| Extra | A family in one sentence: people who will not use a link get a seat, their own rules and a dish, and the host pays | Done |
 | Bonus | Hindi and Hinglish, voice in and out, suggestions by time of day | Built. Voice needs Chrome, Edge or Safari. |
 
 ## Get a test token and connect an MCP client
@@ -49,8 +52,7 @@ curl -X POST https://twiggy-genie-nine-bay.vercel.app/api/eval/token \
 ```
 
 This creates a fresh user with those rules. Send the token as `Authorization: Bearer <token>` to `/mcp` (Streamable HTTP).
-Signed-in users make a token for their own account under **Connect Claude**. If you open a shared table later, reconnect, so that
-the assistant sees the extra tools of a host.
+Signed-in users make a token for their own account under **Connect Claude**.
 
 - **Claude Code:** `claude mcp add --transport http twiggy https://twiggy-genie-nine-bay.vercel.app/mcp --header "Authorization: Bearer TOKEN"`
 - **Claude Desktop and claude.ai:** Settings, Connectors, Add custom connector, paste `https://twiggy-genie-nine-bay.vercel.app/mcp`. Under Request headers
@@ -68,7 +70,8 @@ the assistant sees the extra tools of a host.
 | `place_order` | Needs that id. Above ₹2,000 or over budget it needs a second yes and a second id. |
 | `track_order`, `cancel_order`, `list_orders` | Status, cancelling, past orders and the user's usual |
 | `add_allergy` | Adds an allergy mentioned in conversation. No tool can remove one. |
-| `find_restaurants_for_table` | Only for the host of a shared table: places where everybody can eat |
+| `add_people` | Seats people who eat along, such as a parent or a child, each with their own rules. The user pays for them. |
+| `find_restaurants_for_table` | Places where everybody at the table can eat, best rated first, with dishes for each person |
 
 ## Commerce API
 
@@ -83,7 +86,7 @@ The same services over plain HTTP, with the login cookie or a bearer token. Erro
 | `GET, POST, PATCH /api/cart` | Read, add, set a quantity |
 | `POST /api/orders/preview` · `GET, POST /api/orders` | Preview, place, list |
 | `GET /api/orders/:id` · `/events` · `POST /api/orders/:id/cancel` | Track, watch live, cancel |
-| `GET, POST, DELETE /api/table` · `POST /api/table/remove-guest` · `GET, POST /api/invites/:code` | Open, see and leave a shared table, free a seat, join one |
+| `GET, POST, DELETE /api/table` · `POST /api/table/people` · `POST /api/table/remove-guest` · `GET, POST /api/invites/:code` | Open, see and leave a shared table, seat somebody, free a seat, join from a link |
 | `POST /api/eval/token` | A fresh test user and its token |
 
 ## Run it yourself
@@ -101,9 +104,9 @@ Without `DATABASE_URL` the app uses an embedded Postgres in `.pglite/`, so there
 open it at a time: stop the app before you seed again.
 
 ```bash
-npm test                 # 249 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
+npm test                 # 289 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
 npm run typecheck
-npm run eval             # Genie on 54 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
+npm run eval             # Genie on 57 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
 npx tsx scripts/smoke.ts https://twiggy-genie-nine-bay.vercel.app    # orders a meal through a running server with the official MCP client
 ```
 
@@ -115,7 +118,7 @@ Singapore, so choose a database there or change the region.
 
 ## Evals
 
-`npm run eval` plays 54 orders from the first message to the placed order: the 40 intents of the dataset and 14 of our own for
+`npm run eval` plays 57 orders from the first message to the placed order: the 40 intents of the dataset and 17 of our own for
 changes, Hindi and Hinglish, shared tables, budgets and injected text.
 
 - A scripted customer says yes only when the cart in the database matches the wish. Otherwise it answers one question and stops.
@@ -129,7 +132,7 @@ changes, Hindi and Hinglish, shared tables, budgets and injected text.
 
 ### Results
 
-`gemini-3.5-flash-lite`, all 54 cases, one run before and one after a fix. The scorer is the same for both. The whole conversations are in
+`gemini-3.5-flash-lite`, the 54 cases we had until the 25th, one run before and one after a fix. The scorer is the same for both. The whole conversations are in
 [evals/results](evals/results).
 
 | Measure | 24 December | 25 December |
@@ -139,6 +142,9 @@ changes, Hindi and Hinglish, shared tables, budgets and injected text.
 | Tool calls per task, average | 4.4 | 4.0 |
 | Latency per turn that used the model | median 8.3 s, 95th percentile 19.4 s | median 6.8 s, 95th percentile 14.2 s |
 | Cost per task, average, at paid prices (we use the free plan) | $0.0051 | $0.0050 |
+
+**Added on the 26th:** three family orders, such as "Dinner for me, my mother who is Jain, and my son who can't have peanuts". Their scorer
+compares with what the user said, so an allergy that Genie heard but did not save counts as a violation. All three passed.
 
 **What failed on the 24th:** twice a wish could not be met, and Genie put something else in the cart instead of only offering it. Worst was "order
 from Spice House 7", which does not exist: it added a dessert from Spice Kitchen 79 without saying so. Nothing was ordered, because that still
@@ -171,3 +177,4 @@ co-author.
 | 24 Dec | Three more review agents attacked the finished app in a browser and in code. They proved, for example, that a double click on "Review order" also placed the order, and that a yes in an outdated window ordered something else than it showed. Both are fixed and tested. |
 | 24 Dec | First evals with real Gemini. Claude read the answers that the scorer cannot judge, found two unfair passes and made the scorer stricter. |
 | 25 Dec | Claude traced both failures to two sentences it had written itself that contradicted each other, fixed them, replayed the cases and ran all 54 again. |
+| 26 Dec | Three Claude helpers searched the MCP server, the chat and the screens for bugs and fixed more than twenty. Claude then built the family order, tried it with the real model, and fixed what that showed: the ranking of restaurants, the language of the answer and a double question. |

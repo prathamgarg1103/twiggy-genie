@@ -90,7 +90,7 @@ export function RulesBoard({
         <div className={css.questions}>
           <TextField
             label={other ? "Who is it?" : "Your name"}
-            hint={other ? "Mother is fine" : undefined}
+            hint={other ? "such as Mother" : undefined}
             autoComplete={other ? "off" : "given-name"}
             maxLength={24}
             {...text("name")}
