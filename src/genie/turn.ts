@@ -1,6 +1,6 @@
 import { waitUntil } from "@vercel/functions";
 import {
-  consumeStream, convertToModelMessages, createUIMessageStream, generateId, hasToolCall, isStepCount, jsonSchema,
+  consumeStream, convertToModelMessages, createUIMessageStream, generateId, isStepCount, jsonSchema,
   streamText, tool, toUIMessageStream,
   type InferUIMessageChunk, type LanguageModel, type ToolSet, type UIMessageStreamWriter,
 } from "ai";
@@ -218,7 +218,8 @@ async function askModel(
     }),
     messages: await convertToModelMessages(recentMessages(messages), { tools, ignoreIncompleteToolCalls: true }),
     tools,
-    stopWhen: [isStepCount(MAX_STEPS), hasToolCall("ask_user")],
+    // Not hasToolCall("ask_user"): a malformed question reaches nobody, so the model has to try again.
+    stopWhen: [isStepCount(MAX_STEPS), () => asked],
     maxRetries: 1,
     timeout: MODEL_MS,
     providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },

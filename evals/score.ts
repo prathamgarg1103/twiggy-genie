@@ -50,7 +50,7 @@ export const looked = (turns: Turn[]) => turns.some((t) => t.calls.some((call) =
 export function offerIn(reply: string, calls: ToolCall[], cart: Line[]): Turn["offer"] {
   let offer: Turn["offer"] = null;
   for (const { tool, output } of calls) {
-    if (tool === "add_to_cart" || tool === "update_cart_item" || tool === "ask_user") offer = null;
+    if (["add_to_cart", "update_cart_item", "ask_user"].includes(tool) && !("error" in output)) offer = null;
     if (tool === "preview_order") offer = "error" in output ? null : "first";
     if (tool === "place_order") offer = output.status === "RECONFIRMATION_REQUIRED" ? "second" : null;
   }

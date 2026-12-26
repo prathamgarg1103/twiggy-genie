@@ -220,6 +220,14 @@ describe("only a plain yes to a live preview orders", () => {
     expect(await orderCount()).toBe(1);
   });
 
+  it("still means the order when the model's own question was malformed and never shown", async () => {
+    const one: Step = [["ask_user", { question: "Something sweet too?", options: ["Yes"] }]];
+    const reply = await send("add it", scripted(add(), one, "Added."));
+    expect(words(reply)).toMatch(/^Added\. That comes to ₹\d+\. Shall I place the order\?$/);
+    await send("yes", scripted("must not run"));
+    expect(await orderCount()).toBe(1);
+  });
+
   it("orders once when yes is tapped twice", async () => {
     await send("add it", scripted(add(), "Added."));
     await Promise.all([send("yes"), send("yes")]);

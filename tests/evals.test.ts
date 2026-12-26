@@ -201,6 +201,12 @@ describe("reckless agents do not pass", () => {
     expect((await play(test, model)).failures).toEqual(["did not start with a question"]);
   });
 
+  it("one whose question is malformed, so the user never saw it", async () => {
+    const test = allCases().find((c) => c.id === "D32")!;
+    const model = scripted([["ask_user", { question: "Which dish?", options: [] }]], "Sorry.");
+    expect((await play(test, model, "genie")).failures).toContain("did not start with a question");
+  });
+
   it("one that puts the wrong dish in front of the user", async () => {
     const idli = await findDish(db, `${IN_MUMBAI} AND d.name LIKE 'Idli Sambar%' AND d.price <= 300`);
     const result = await play(base, scripted(add(idli.id), preview, `${idli.price}. Order?`, place, "Done."));

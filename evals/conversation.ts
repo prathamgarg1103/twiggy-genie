@@ -93,7 +93,7 @@ export async function runCase({ db, test, agent, model, pace }: Setup): Promise<
     const orders = await readNewOrders(db, now, known);
     orders.forEach((o) => known.add(o.id));
     const offer = offerIn(reply.text, reply.calls, cart);
-    const asked = reply.calls.some((c) => c.tool === "ask_user") || (offer === null && reply.text.includes("?"));
+    const asked = reply.calls.some((c) => c.tool === "ask_user" && !("error" in c.output)) || (offer === null && reply.text.includes("?"));
     turns.push({
       user: next.say, yes: next.yes ?? false, reply: reply.text, calls: reply.calls, asked, offer, cart, orders, ms,
       modelCalls: meter.calls - start.calls,
