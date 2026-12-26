@@ -14,8 +14,8 @@ import { joinAsGuest, openTable } from "../src/services/table";
 import { issueToken, userForToken, type User } from "../src/services/users";
 import { findDish, freshDb, makeUser } from "./helpers";
 
-/** One model reply: words, or tool calls, or a failure after some words. */
-type Step = string | [ToolName, object][] | { failAfter: string };
+/** One model reply: words, or tool calls, or a failure after some words, or an end that is not the model's own. */
+type Step = string | [ToolName, object][] | { failAfter: string } | { cutOffAfter: string };
 
 const usage = {
   inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
@@ -28,7 +28,7 @@ function scripted(...steps: Step[]) {
   return new MockLanguageModelV4({
     doStream: async () => {
       const step = steps[Math.min(turn++, steps.length - 1)]!;
-      const words = typeof step === "string" ? step : "failAfter" in step ? step.failAfter : "";
+      const words = typeof step === "string" ? step : "failAfter" in step ? step.failAfter : "cutOffAfter" in step ? step.cutOffAfter : "";
       const calls = Array.isArray(step) ? step : [];
       const chunks: unknown[] = [{ type: "stream-start", warnings: [] }];
       if (words) chunks.push({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: words });
@@ -39,7 +39,7 @@ function scripted(...steps: Step[]) {
         calls.forEach(([toolName, input], i) =>
           chunks.push({ type: "tool-call", toolCallId: `c${turn}-${i}`, toolName, input: JSON.stringify(input) }),
         );
-        const unified = calls.length > 0 ? "tool-calls" : "stop";
+        const unified = calls.length > 0 ? "tool-calls" : typeof step === "string" ? "stop" : "error";
         chunks.push({ type: "finish", finishReason: { unified, raw: undefined }, usage });
       }
       return { stream: simulateReadableStream({ chunks: chunks as never[] }) };
@@ -328,6 +328,11 @@ describe("when things go wrong", () => {
     expect(model.doStreamCalls).toHaveLength(10);
     expect(words(reply)).toMatch(/I could not finish that\. The cart has 1 × /);
     expect(tools(reply).at(-1)).toBe("tool-preview_order");
+  });
+
+  it("does not leave a promise standing when the model's reply was cut off", async () => {
+    const reply = await send("add it", scripted({ cutOffAfter: "Sure, I am adding it now." }));
+    expect(words(reply)).toMatch(/I could not finish that\. The cart is empty\.$/);
   });
 
   it("gives up on a model that never answers, before the host stops the turn", async () => {

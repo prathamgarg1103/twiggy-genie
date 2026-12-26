@@ -256,7 +256,8 @@ async function askModel(
   const previewNext = changed !== null && changed.items.length > 0 && shop.has("preview_order");
   if (failed) {
     say(writer, phrases.modelDown);
-  } else if (last.finishReason === "tool-calls") {
+  } else if (last.finishReason !== "stop") {
+    // Out of steps, or Google cut the reply off, perhaps right after "I am adding it".
     say(writer, `${phrases.unfinished} ${await cartLine(shop, phrases)}`);
   } else if (last.text.trim() === "" && !previewNext && total === null) {
     say(writer, changed ? await cartLine(shop, phrases) : `${phrases.unfinished} ${await cartLine(shop, phrases)}`);
