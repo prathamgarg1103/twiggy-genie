@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { mergeRules } from "../components/door/use-rules-form";
 import { poolDb, type Db } from "../src/db/client";
 import { AppError } from "../src/domain/errors";
 import { readBody, requireJson, sessionRoute, startSession, userRoute } from "../src/http/api";
@@ -230,5 +231,19 @@ describe("database transactions", () => {
     const { client, db } = fakePool("ROLLBACK");
     await expect(db.tx(() => Promise.reject(new Error("the first error")))).rejects.toThrow("the first error");
     expect(client.releasedWith).toBeInstanceOf(Error);
+  });
+});
+
+describe("the settings form", () => {
+  const shown = { ...profile, allergens: ["fish", "soy"] };
+
+  it("keeps an allergy and a diet that were changed elsewhere while it was open", () => {
+    const now = { ...shown, diet: "jain" as const, allergens: ["fish", "soy", "peanut"] };
+    const typed = { ...shown, allergens: ["soy", "egg"], budget: null };
+    expect(mergeRules(shown, typed, now)).toEqual({ ...now, allergens: ["soy", "peanut", "egg"], budget: null });
+  });
+
+  it("saves nothing new when nothing was changed", () => {
+    expect(mergeRules(shown, shown, shown)).toEqual(shown);
   });
 });

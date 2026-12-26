@@ -43,6 +43,7 @@ export const api = {
   /** Starts without an account. The browser gets a session cookie like any other login. */
   sitDown: (input: GuestInput) => call<{ user: Me }>("POST", "/api/auth/guest", input),
 
+  me: () => call<{ user: Me }>("GET", "/api/me"),
   saveProfile: (input: ProfileInput) => call<{ user: Me }>("PUT", "/api/me", input),
   /** A bearer token for Claude, Cursor or MCP Inspector. It is shown once and never again. */
   createMcpToken: () => call<{ token: string }>("POST", "/api/me/mcp-token"),

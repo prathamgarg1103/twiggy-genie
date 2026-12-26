@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { City } from "@/src/domain/geo";
 import type { Allergen, Diet } from "@/src/domain/rules";
-import { ApiError } from "../api";
+import { ApiError, type ProfileInput } from "../api";
 import type { Me } from "../contract";
 
 /** What is typed on the rules board. The budget stays text until it is sent. */
@@ -33,6 +33,24 @@ export const draftOf = (me: Me): Draft => ({
   address: me.address,
   budget: me.budget === null ? "" : String(me.budget),
 });
+
+/**
+ * What to save: the rules as they are now, plus only what was changed on the board. The chat or another window may have
+ * added an allergy after the board was opened. The board never showed it, so saving must not remove it.
+ */
+export function mergeRules(shown: ProfileInput, typed: ProfileInput, now: ProfileInput): ProfileInput {
+  const pick = <T>(before: T, after: T, current: T) => (after === before ? current : after);
+  const added = typed.allergens.filter((a) => !shown.allergens.includes(a));
+  const removed = shown.allergens.filter((a) => !typed.allergens.includes(a));
+  return {
+    name: pick(shown.name, typed.name, now.name),
+    diet: pick(shown.diet, typed.diet, now.diet),
+    city: pick(shown.city, typed.city, now.city),
+    address: pick(shown.address, typed.address, now.address),
+    budget: pick(shown.budget, typed.budget, now.budget),
+    allergens: [...now.allergens.filter((a) => !removed.includes(a)), ...added],
+  };
+}
 
 const HELP: Record<Field, string> = {
   name: "Write your name in up to 24 letters. Spaces, dots, hyphens and apostrophes are fine.",

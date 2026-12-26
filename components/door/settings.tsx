@@ -8,7 +8,7 @@ import { Button } from "../ui";
 import { Dialog } from "./dialog";
 import css from "./door.module.css";
 import { RulesBoard } from "./rules-board";
-import { draftOf, explain, useRulesForm } from "./use-rules-form";
+import { draftOf, explain, mergeRules, useRulesForm } from "./use-rules-form";
 
 export function Settings({
   me,
@@ -21,7 +21,8 @@ export function Settings({
   onLogOut(): void;
   onClose(): void;
 }) {
-  const { draft, change, errors, failure, busy, submit } = useRulesForm(draftOf(me));
+  const [shown] = useState(me);
+  const { draft, change, errors, failure, busy, submit } = useRulesForm(draftOf(shown));
   const [logOutFailure, setLogOutFailure] = useState<string | null>(null);
   const problem = failure ?? logOutFailure;
 
@@ -40,7 +41,8 @@ export function Settings({
         noValidate
         onSubmit={(event) =>
           submit(event, profileBody, async (input) => {
-            const { user } = await api.saveProfile(input);
+            const { user: now } = await api.me();
+            const { user } = await api.saveProfile(mergeRules(shown, input, now));
             onSaved(user);
           })
         }
