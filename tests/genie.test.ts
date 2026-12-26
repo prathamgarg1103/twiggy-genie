@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { maxDuration } from "../app/api/chat/route";
 import type { Db } from "../src/db/client";
 import { pendingConfirmation, PREVIEW_REQUEST } from "../src/genie/confirm";
-import { loadMessages } from "../src/genie/history";
+import { clearMessages, loadMessages } from "../src/genie/history";
 import { genieModel } from "../src/genie/model";
 import { runTurn } from "../src/genie/turn";
 import type { GenieMessage, ToolName } from "../src/genie/types";
@@ -405,6 +405,14 @@ describe("history", () => {
     await Promise.all([send("one", scripted("First.")), send("two", scripted("Second."))]);
     const saved = JSON.stringify(await loadMessages(db, user.id));
     for (const text of ["one", "two", "First.", "Second."]) expect(saved).toContain(`"${text}"`);
+  });
+
+  it("forgets a reply that was still being written when New chat was pressed", async () => {
+    const stream = await runTurn({ db, user, token, text: "add it", seen: null, model: scripted(add(), "Added."), modelId: "mock" });
+    await clearMessages(db, user.id);
+    await stream.pipeTo(new WritableStream());
+    await vi.waitFor(async () => expect((await viewCart(db, user)).items).toHaveLength(1));
+    expect(await loadMessages(db, user.id)).toEqual([]);
   });
 
   it("gives the model old words but not old tool results", async () => {

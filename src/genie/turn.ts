@@ -89,7 +89,7 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
       console.error(error);
       return "Something went wrong on our side. Check your cart before you try again.";
     },
-    onEnd: ({ responseMessage }) => addMessage(db, user.id, responseMessage),
+    onEnd: ({ responseMessage }) => addMessage(db, user.id, responseMessage, question.id),
   });
 
   // Reading a second copy to the end finishes and saves the turn even if the browser goes away.

@@ -11,12 +11,17 @@ export async function loadMessages(db: Db, userId: string): Promise<GenieMessage
   return chat?.messages ?? [];
 }
 
-/** Adds to the conversation. The row stays locked meanwhile, so two open windows cannot erase each other's messages. */
-export async function addMessage(db: Db, userId: string, message: GenieMessage): Promise<void> {
+/**
+ * Adds to the conversation. The row stays locked meanwhile, so two open windows cannot erase each other's messages.
+ * A reply names its question: if New chat has erased the question meanwhile, the reply is not wanted any more.
+ */
+export async function addMessage(db: Db, userId: string, message: GenieMessage, questionId?: string): Promise<void> {
   await db.tx(async (tx) => {
     await tx.query(`INSERT INTO chats (user_id, messages) VALUES ($1, '[]') ON CONFLICT (user_id) DO NOTHING`, [userId]);
     await tx.query(`SELECT user_id FROM chats WHERE user_id = $1 FOR UPDATE`, [userId]);
-    const messages = [...(await loadMessages(tx, userId)), message].slice(-SAVED);
+    const saved = await loadMessages(tx, userId);
+    if (questionId && !saved.some(({ id }) => id === questionId)) return;
+    const messages = [...saved, message].slice(-SAVED);
     await tx.query(`UPDATE chats SET messages = $2, updated_at = now() WHERE user_id = $1`, [
       userId,
       JSON.stringify(messages),
