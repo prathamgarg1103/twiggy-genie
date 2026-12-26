@@ -167,13 +167,19 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
 
   const sortBy = filters.sort_by ?? "rating";
   const dishKey = (d: DishView) => (sortBy === "price" ? d.price : sortBy === "eta" ? d.eta_minutes : -d.rating);
-  const restaurantKey = (r: RestaurantHit) => (sortBy === "rating" ? -r.rating : dishKey(r.matching_dishes[0]!));
-  const all = [...hits.values()];
   const rankOf = (d: DishView) => ranks.get(d.dish_id)!;
-  for (const hit of all) hit.matching_dishes.sort((a, b) => rankOf(a) - rankOf(b) || dishKey(a) - dishKey(b));
-  // Its best dish comes first now, so that dish's rank is the restaurant's rank.
-  const bestRank = (r: RestaurantHit) => rankOf(r.matching_dishes[0]!);
-  all.sort((a, b) => bestRank(a) - bestRank(b) || restaurantKey(a) - restaurantKey(b));
+  // The better rated dish wins when two cost the same or take equally long.
+  const compareDishes = (a: DishView, b: DishView) =>
+    rankOf(a) - rankOf(b) || dishKey(a) - dishKey(b) || b.rating - a.rating;
+  const all = [...hits.values()];
+  for (const hit of all) hit.matching_dishes.sort(compareDishes);
+  // Its best dish comes first now, so that dish stands for the restaurant. By rating, the restaurant's own rating counts.
+  const best = (r: RestaurantHit) => r.matching_dishes[0]!;
+  all.sort((a, b) =>
+    sortBy === "rating"
+      ? rankOf(best(a)) - rankOf(best(b)) || b.rating - a.rating
+      : compareDishes(best(a), best(b)),
+  );
 
   return {
     city: user.city,

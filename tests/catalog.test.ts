@@ -46,6 +46,14 @@ describe("search", () => {
     const cheapest = result.restaurants.map((r) => r.matching_dishes[0]!.price);
     expect(cheapest).toEqual([...cheapest].sort((a, b) => a - b));
   });
+  it("puts the better rated dish first when prices are equal", async () => {
+    const user = await makeUser(db, { diet: "veg" });
+    const { restaurants } = await searchRestaurants(db, user, { query: "rasmalai", sort_by: "price" });
+    // One place has three for Rs 124. Three other places start at Rs 148.
+    expect(restaurants[0]!.matching_dishes.map((d) => [d.price, d.rating])).toEqual([[124, 4.9], [124, 4.4], [124, 4], [156, 4.1]]);
+    const cheapest = restaurants.map((r) => r.matching_dishes[0]!);
+    expect(cheapest.filter((d) => d.price === 148).map((d) => d.rating)).toEqual([4.9, 4.6, 4.4]);
+  });
   it("hides Fish Fry from someone allergic to fish", async () => {
     const user = await makeUser(db, { allergens: ["fish"], city: "Chennai" });
     const result = await searchRestaurants(db, user, { query: "fish fry" });
