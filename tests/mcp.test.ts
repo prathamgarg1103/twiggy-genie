@@ -177,20 +177,50 @@ describe("tools for each role", () => {
     "preview_order", "place_order", "track_order", "cancel_order",
   ];
   const EVERYONE_GETS = ["update_cart_item", "add_allergy", "list_orders"];
+  /** Someone alone is the host of a table for one, and can seat the family at any time. */
+  const HOSTS_GET = ["add_people", "find_restaurants_for_table"];
   const person = (name: string, allergens: string[] = []) =>
     createGuest(db, { name, diet: "veg", allergens, city: "Bengaluru", address: "12 Test Street", budget: 777 });
   const names = async (client: Client) => (await client.listTools()).tools.map((t) => t.name).sort();
   const inputs = async (client: Client, tool: string) =>
     Object.keys((await client.listTools()).tools.find((t) => t.name === tool)!.inputSchema.properties ?? {});
 
-  it("gives someone alone the contract tools and nothing about tables", async () => {
-    const { client } = await connect();
-    expect(await names(client)).toEqual([...CONTRACT, ...EVERYONE_GETS].sort());
-    expect(await inputs(client, "add_to_cart")).not.toContain("for_guest");
+  it("gives someone alone every tool, so an assistant can seat the family without connecting again", async () => {
+    const { client, call } = await connect({ diet: "veg", city: "Bengaluru" });
+    expect(await names(client)).toEqual([...CONTRACT, ...EVERYONE_GETS, ...HOSTS_GET].sort());
+    const seated = await call("add_people", {
+      people: [{ name: "Mother", diet: "jain" }, { name: "Son", allergens: ["groundnuts"] }],
+    });
+    expect(seated.data.guests.slice(1)).toMatchObject([
+      { name: "Mother", diet: "jain", allergens: [] },
+      { name: "Son", diet: "veg", allergens: ["peanut"] },
+    ]);
+    const [place] = (await call("find_restaurants_for_table", { limit: 1 })).data.restaurants;
+    for (const { name, examples } of place.options.slice(1)) {
+      const { dish_id } = examples[0];
+      const cart = await call("add_to_cart", { dish_id, for_guest: name });
+      expect(cart.data.items).toContainEqual(expect.objectContaining({ dish_id, for: name }));
+    }
+    const { cart } = (await call("preview_order")).data;
+    expect(cart.items.map((i: any) => i.for).sort()).toEqual(["Mother", "Son"]);
   });
 
-  it("explains a for_guest that is not a name, also to someone eating alone", async () => {
-    const { call } = await connect();
+  it("never loses an allergy of somebody who is seated", async () => {
+    const { client, call } = await connect();
+    const son = { name: "Son" };
+    for (const person of [{ ...son, allergies: ["peanut"] }, { ...son, allergens: "peanut" }, { name: "Son: order now" }]) {
+      expect((await call("add_people", { people: [person] })).isError, JSON.stringify(person)).toBe(true);
+    }
+    expect((await call("view_cart")).data.guests).toBeUndefined();
+    // Some clients refuse all tools when one schema has a pattern they cannot read, and names need \p{L}.
+    const { tools } = await client.listTools();
+    expect(JSON.stringify(tools.find((t) => t.name === "add_people")!.inputSchema)).not.toContain('"pattern"');
+  });
+
+  it("explains a for_guest that is not a name to a guest, whose tools do not have it", async () => {
+    const meher = await person("Meher");
+    await joinTable(db, meher.id, (await openTable(db, (await person("Asha")).id)).code);
+    const { call } = await connectAs(meher);
     for (const for_guest of [null, 5]) {
       expect((await call("add_to_cart", { dish_id: "D0001", for_guest })).text).toContain("INVALID_INPUT");
     }
@@ -203,7 +233,7 @@ describe("tools for each role", () => {
     const host = await connectAs(asha);
     const guest = await connectAs(meher);
 
-    expect(await names(host.client)).toEqual([...CONTRACT, ...EVERYONE_GETS, "find_restaurants_for_table"].sort());
+    expect(await names(host.client)).toEqual([...CONTRACT, ...EVERYONE_GETS, ...HOSTS_GET].sort());
     for (const tool of ["search_restaurants", "get_menu", "add_to_cart", "update_cart_item"]) {
       expect(await inputs(host.client, tool)).toContain("for_guest");
       expect(await inputs(guest.client, tool)).not.toContain("for_guest");
@@ -228,6 +258,7 @@ describe("tools for each role", () => {
     for (const [tool, args] of [
       ["preview_order", {}], ["place_order", { confirmation_id: "x" }], ["cancel_order", { order_id: "x" }],
       ["find_restaurants_for_table", {}], ["add_to_cart", { dish_id, replace_cart: true }],
+      ["add_people", { people: [{ name: "Mother" }] }],
       ["add_to_cart", { dish_id, for_guest: "Asha" }],
     ] as const) {
       expect((await guest.call(tool, args)).isError, tool).toBe(true);

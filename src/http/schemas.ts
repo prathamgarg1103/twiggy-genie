@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AppError } from "../domain/errors";
 import { CITY_NAMES } from "../domain/geo";
 import { DIETS } from "../domain/rules";
-import { inputObject, menuInput, searchInput, type SearchFilters } from "../mcp/schemas";
+import { inputObject, menuInput, personName, searchInput, type SearchFilters } from "../mcp/schemas";
 
 const CITY_ALIASES: Record<string, string> = {
   bangalore: "Bengaluru",
@@ -21,19 +21,6 @@ export const city = z.preprocess((value) => {
 const diet = z.enum(DIETS);
 const allergens = z.array(z.string().max(40)).max(20);
 const budget = z.number().int().positive().max(1_000_000).nullable();
-
-/**
- * At a shared table your name reaches other people's Genie, so it is untrusted text in
- * their prompt. Keeping it short and to letters limits what it can carry. What actually
- * protects an order is that code checks every dish and the user's own yes.
- */
-const personName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(24)
-  .regex(/^[\p{L}\p{M} .'-]+$/u, "Use only letters, spaces, dots, apostrophes and hyphens.")
-  .refine((name) => name.toLowerCase() !== "everyone", "Use another name. Everyone means the whole table.");
 
 /** The contest's sample body leaves city as "", so an empty city means Bengaluru here. */
 export const evalTokenBody = z.object({
@@ -58,6 +45,9 @@ export const guestBody = profileBody.omit({ address: true });
 
 /** A friend joining a shared table. The food goes to the host's address in the host's city. */
 export const joinBody = guestBody.omit({ city: true });
+
+/** Somebody the host seats and pays for, so there is no budget either. */
+export const personBody = joinBody.omit({ budget: true });
 
 export const loginBody = z.object({ email: z.email().max(254), password: z.string().min(1).max(200) });
 

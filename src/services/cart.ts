@@ -62,17 +62,20 @@ const loadCart = (db: Db, members: User[]) =>
 const priceOf = (rows: CartRow[]) => rows.reduce((sum, r) => sum + r.price * r.quantity, 0);
 
 /**
- * Splits the bill. Everyone pays for their own dishes and an equal part of the shared ones,
- * in whole rupees. The host pays what does not divide, so the amounts always add up to the total.
+ * Splits the bill. Everyone pays for their own dishes and an equal part of the shared ones, in whole rupees.
+ * The host pays for the people they seated, and what does not divide, so the amounts always add up to the total.
  */
 function bill(rows: CartRow[], { members }: Party) {
   const total = priceOf(rows);
   const shared = priceOf(rows.filter((r) => r.shared));
   const each = Math.floor(shared / members.length);
   const remainder = shared - each * members.length;
-  const amounts = members.map(
-    (m, i) => priceOf(rows.filter((r) => !r.shared && r.eater_id === m.id)) + each + (i === 0 ? remainder : 0),
-  );
+  const eaten = members.map((m) => priceOf(rows.filter((r) => !r.shared && r.eater_id === m.id)) + each);
+  const treated = eaten.filter((_, i) => members[i]!.seated_by_host).reduce((sum, amount) => sum + amount, 0);
+  const amounts = members.map((m, i) => {
+    if (i === 0) return eaten[i]! + remainder + treated;
+    return m.seated_by_host ? 0 : eaten[i]!;
+  });
   const over = members.filter((m, i) => reconfirmReasons(amounts[i]!, m.budget).includes("OVER_BUDGET"));
   const reasons: ReconfirmReason[] = [
     ...reconfirmReasons(total, null),

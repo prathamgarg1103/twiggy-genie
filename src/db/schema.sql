@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS dining_tables (
   closed_at  timestamptz
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS table_id uuid REFERENCES dining_tables (id) ON DELETE SET NULL;
+-- True for somebody the host seated, such as a parent or a child. They have no login, so the host chooses and pays.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS seated_by_host boolean NOT NULL DEFAULT false;
 
 -- Only a SHA-256 of each token is stored, so a database leak exposes no logins.
 CREATE TABLE IF NOT EXISTS tokens (

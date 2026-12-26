@@ -2,11 +2,11 @@ import { randomInt } from "node:crypto";
 import type { Db } from "../db/client";
 import { AppError } from "../domain/errors";
 import type { City } from "../domain/geo";
-import { sharedRules } from "../domain/rules";
+import { normalizeAllergens, sharedRules, type Diet } from "../domain/rules";
 import type { InviteView } from "../http/views";
 import { createGuest, lockUser, type ProfileInput, type User } from "./users";
 
-/** The host and up to five friends. */
+/** The host and up to five others. */
 export const MAX_SEATS = 6;
 
 /** What `for_guest` and the cart call a dish that the whole table shares. */
@@ -21,7 +21,8 @@ export interface Party {
 /** Reads who sits at this user's open table right now. Without one, the user is the whole party. */
 export async function party(db: Db, user: User): Promise<Party> {
   const members = await db.query<User>(
-    `SELECT u.id, u.email, u.name, u.diet, u.allergens, u.city, u.address, u.lat, u.lng, u.budget, u.table_id
+    `SELECT u.id, u.email, u.name, u.diet, u.allergens, u.city, u.address, u.lat, u.lng, u.budget, u.table_id,
+            u.seated_by_host
      FROM users u JOIN dining_tables t ON t.id = u.table_id
      WHERE t.closed_at IS NULL AND t.id = (SELECT table_id FROM users WHERE id = $1)
      ORDER BY u.id = t.host_id DESC, u.created_at, u.id`,
@@ -55,14 +56,15 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  */
 export function whoseDish(user: User, { host, members }: Party, forGuest?: string): { owner: User; shared: boolean } {
   if (forGuest === undefined) return { owner: user, shared: false };
-  // Only a host's tools list for_guest. When somebody else sends it anyway, nothing has checked it yet.
+  // A guest's tools do not list for_guest. When a guest sends it anyway, nothing has checked it yet.
   if (typeof forGuest !== "string") throw new AppError("INVALID_INPUT", "for_guest must be a name.");
   const shared = sameName(forGuest, EVERYONE);
   const named = shared ? [host] : members.filter((m) => sameName(m.name, forGuest));
   // Never guess between two people: a wrong guess could serve someone their allergen.
   if (named.length !== 1) {
     const names = members.map((m) => m.name).join(", ");
-    throw new AppError("NOT_FOUND", `"${forGuest}" does not name one person at the table. Sitting here: ${names}.`);
+    const hint = user.id === host.id ? " add_people seats somebody new." : "";
+    throw new AppError("NOT_FOUND", `"${forGuest}" does not name one person at the table. Sitting here: ${names}.${hint}`);
   }
   const owner = named[0]!;
   if (user.id !== host.id && (shared || owner.id !== user.id)) {
@@ -89,15 +91,20 @@ export async function openTable(db: Db, userId: string): Promise<{ code: string 
   return db.tx(async (tx) => {
     const { user, host } = await lockParty(tx, userId);
     if (user.id !== host.id) throw new AppError("FORBIDDEN", `You are at ${host.name}'s table. Leave it first.`);
-    const [current] = await tx.query<{ code: string }>(`SELECT code FROM dining_tables WHERE id = $1`, [host.table_id]);
-    if (current) return current;
-    const [opened] = await tx.query<{ id: string; code: string }>(
-      `INSERT INTO dining_tables (code, host_id) VALUES ($1, $2) RETURNING id, code`,
-      [newCode(), user.id],
-    );
-    await tx.query(`UPDATE users SET table_id = $2 WHERE id = $1`, [user.id, opened!.id]);
-    return { code: opened!.code };
+    return tableOf(tx, host);
   });
+}
+
+/** The table this host has open, or a new one. The host must be locked. */
+async function tableOf(tx: Db, host: User): Promise<{ code: string }> {
+  const [current] = await tx.query<{ code: string }>(`SELECT code FROM dining_tables WHERE id = $1`, [host.table_id]);
+  if (current) return current;
+  const [opened] = await tx.query<{ id: string; code: string }>(
+    `INSERT INTO dining_tables (code, host_id) VALUES ($1, $2) RETURNING id, code`,
+    [newCode(), host.id],
+  );
+  await tx.query(`UPDATE users SET table_id = $2 WHERE id = $1`, [host.id, opened!.id]);
+  return { code: opened!.code };
 }
 
 /** Gets up from the table. When the host does, the table closes: shared dishes go, guests keep their own. */
@@ -152,6 +159,46 @@ export async function joinAsGuest(
     const user = await createGuest(tx, { ...guest, city: host.city, address: `Guest address, ${host.city}` });
     await sitDown(tx, user, code);
     return user;
+  });
+}
+
+export interface PersonInput {
+  name: string;
+  diet?: Diet;
+  allergens?: string[];
+}
+
+/** What an assistant may call the user when it lists everybody who eats. */
+const THE_USER = /^(i|me|myself|you|user)$/i;
+
+/**
+ * Seats people the host orders for, such as a parent or a child. If one of them cannot sit down, nobody does.
+ * Someone without a diet gets the host's, and their name card shows it. Naming a person again only makes
+ * their rules stricter: loosening takes freeing the seat, which no tool can do.
+ */
+export async function addPeople(db: Db, userId: string, people: PersonInput[]): Promise<void> {
+  await db.tx(async (tx) => {
+    const { user, ...table } = await lockParty(tx, userId);
+    assertHost(user, table, "seat other people");
+    const { code } = await tableOf(tx, user);
+    for (const { name, diet, allergens = [] } of people) {
+      if (THE_USER.test(name) || sameName(name, user.name)) {
+        throw new AppError("INVALID_INPUT", `${user.name} already has a seat. Name only the other people.`);
+      }
+      const known = table.members.find((m) => m.seated_by_host && sameName(m.name, name));
+      const said = { name, diet: diet ?? (known ?? user).diet, allergens: normalizeAllergens(allergens) };
+      const rules = sharedRules(known ? [known, said] : [said]);
+      if (!known) {
+        const guest = { name, diet: rules.diet, allergens: rules.allergens, budget: null };
+        const person = await createGuest(tx, { ...guest, city: user.city, address: `Guest address, ${user.city}` });
+        await tx.query(`UPDATE users SET seated_by_host = true WHERE id = $1`, [person.id]);
+        await sitDown(tx, person, code);
+      } else {
+        await tx.query(`UPDATE users SET diet = $2, allergens = $3 WHERE id = $1`, [
+          known.id, rules.diet, rules.allergens.sort(),
+        ]);
+      }
+    }
   });
 }
 

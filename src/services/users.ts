@@ -18,6 +18,8 @@ export interface User {
   budget: number | null;
   /** The shared table this user sits at. Null when eating alone or after the host closed it. */
   table_id: string | null;
+  /** Somebody the host orders for, such as a child. They have no login, and the host pays. */
+  seated_by_host: boolean;
 }
 
 export interface ProfileInput {
@@ -33,7 +35,7 @@ export type TokenKind = "session" | "mcp" | "eval";
 
 const TOKEN_DAYS: Record<TokenKind, number> = { session: 30, mcp: 60, eval: 7 };
 const USER_COLUMNS = `
-  id, email, name, diet, allergens, city, address, lat, lng, budget,
+  id, email, name, diet, allergens, city, address, lat, lng, budget, seated_by_host,
   (SELECT t.id FROM dining_tables t WHERE t.id = users.table_id AND t.closed_at IS NULL) AS table_id`;
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;

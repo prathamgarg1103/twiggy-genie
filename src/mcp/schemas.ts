@@ -40,6 +40,22 @@ export function inputObject<S extends z.ZodRawShape>(shape: S) {
   });
 }
 
+/**
+ * At a shared table a name reaches other people's Genie, so it is untrusted text in their prompt. Keeping it short
+ * and plain limits what it can carry. What actually protects an order is that code checks every dish and the user's
+ * own yes. This is refine() and not regex(), because some MCP clients refuse every tool over a pattern like this.
+ */
+export const personName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(24)
+  .refine(
+    (name) => /^[\p{L}\p{M}\p{N} .'-]+$/u.test(name),
+    "Use only letters, numbers, spaces, dots, apostrophes and hyphens.",
+  )
+  .refine((name) => name.toLowerCase() !== "everyone", "Use another name. Everyone means the whole table.");
+
 export const searchInput = {
   query: z
     .string()
@@ -79,14 +95,14 @@ export const updateCartInput = {
   quantity: z.number().int().min(0).max(50).describe("The new quantity. 0 removes the dish."),
 };
 
-/** Added to the search and cart tools only for the host of a shared table. */
+/** Added to the search and cart tools of everybody except a guest, who can only choose for themselves. */
 export const forGuestInput = {
   for_guest: z
     .string()
     .max(40)
     .optional()
     .describe(
-      "Whose dish this is: a guest's name from view_cart, or 'everyone' for a dish the whole table shares. Leave out for the user's own.",
+      "Whose dish this is: a name from add_people or view_cart, or 'everyone' for a dish the whole table shares. Leave out for the user's own.",
     ),
 };
 
@@ -101,7 +117,25 @@ export const placeInput = {
 };
 
 export const addAllergyInput = {
-  allergen: z.string().max(40).describe("What the user said they are allergic to, e.g. 'peanut' or 'milk'."),
+  allergen: z.string().max(40).describe("What the user is allergic to, in English, e.g. 'peanut' or 'milk'."),
+};
+
+export const addPeopleInput = {
+  people: z
+    .array(
+      inputObject({
+        name: personName.describe("What the user calls them, e.g. 'Mother' or 'Rohan'. Do not ask for it."),
+        diet: z.enum(DIETS).optional().describe("Leave out if the user did not say. They then eat like the user."),
+        allergens: z
+          .array(z.string().max(40))
+          .max(20)
+          .optional()
+          .describe("What they must not eat, in English, e.g. ['peanut', 'milk']."),
+      }),
+    )
+    .min(1)
+    .max(5)
+    .describe("Everyone else who eats. The user already has a seat."),
 };
 
 export const tableSearchInput = {
@@ -198,7 +232,9 @@ export const cartOutput = {
         name: z.string(),
         diet: z.enum(DIETS),
         allergens: allergenList,
-        amount: z.number().describe("Their share of the total. Shared dishes are split equally."),
+        amount: z
+          .number()
+          .describe("What they pay: their own dishes and an equal part of the shared ones. 0 if the user pays for them."),
       }),
     )
     .optional()

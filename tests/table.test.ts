@@ -3,7 +3,7 @@ import type { Db } from "../src/db/client";
 import type { Allergen, Diet } from "../src/domain/rules";
 import { addAllergy, addToCart, updateCartItem, viewCart } from "../src/services/cart";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../src/services/orders";
-import { inviteView, joinTable, leaveTable, MAX_SEATS, openTable } from "../src/services/table";
+import { addPeople, inviteView, joinTable, leaveTable, MAX_SEATS, openTable, removeGuest } from "../src/services/table";
 import { tableView } from "../src/services/table-view";
 import { createGuest, type User } from "../src/services/users";
 import { findDish, freshDb } from "./helpers";
@@ -242,6 +242,71 @@ describe("sitting down and getting up", () => {
     await joinTable(db, first.asha.id, other.invite);
     await expect(inviteView(db, first.invite)).rejects.toEqual(code("NOT_FOUND"));
     expect((await tableView(db, first.others[0]!)).seats).toHaveLength(1);
+  });
+});
+
+describe("people the host orders for, such as a parent or a child", () => {
+  it("seats them with their own rules, and checks every dish against the person who eats it", async () => {
+    const asha = await person("Asha", { diet: "veg" });
+    await add(asha, plain.id);
+    await addPeople(db, asha.id, [{ name: "Mother", diet: "jain" }, { name: "Son", allergens: ["peanut"] }]);
+    const cart = await viewCart(db, asha);
+    expect(cart.guests).toMatchObject([
+      { name: "Asha", diet: "veg", allergens: [] },
+      { name: "Mother", diet: "jain", allergens: [] },
+      // Nobody said what the son eats, so he eats like the host.
+      { name: "Son", diet: "veg", allergens: ["peanut"] },
+    ]);
+    expect(cart.items).toMatchObject([{ dish_id: plain.id, for: "Asha" }]);
+    await expect(add(asha, nutty.id, "Son")).rejects.toThrow(/Son must avoid/);
+    await expect(add(asha, nutty.id, "everyone")).rejects.toThrow(/Son must avoid/);
+    expect((await add(asha, second.id, "mother")).items).toHaveLength(2);
+  });
+
+  it("only makes the rules of somebody already seated stricter", async () => {
+    const asha = await person("Asha");
+    await addPeople(db, asha.id, [{ name: "Son", diet: "veg", allergens: ["peanut"] }]);
+    await addPeople(db, asha.id, [{ name: "son", diet: "nonveg", allergens: ["egg"] }]);
+    await addPeople(db, asha.id, [{ name: "Son" }]);
+    const { guests } = await viewCart(db, asha);
+    expect(guests).toHaveLength(2);
+    expect(guests![1]).toMatchObject({ name: "Son", diet: "veg", allergens: ["egg", "peanut"] });
+  });
+
+  it("seats nobody when there is no chair, name or data for one of them", async () => {
+    const { asha, others } = await seat({}, { Meher: {}, Kabir: {} });
+    const four = ["A", "B", "C", "D"].map((name) => ({ name }));
+    await expect(addPeople(db, asha.id, four)).rejects.toThrow(/seats 6/);
+    await expect(addPeople(db, asha.id, [{ name: "Mother" }, { name: "Meher" }])).rejects.toEqual(code("NAME_TAKEN"));
+    await expect(addPeople(db, asha.id, [{ name: "Mother", allergens: ["sesame"] }])).rejects.toThrow(/no data/);
+    await expect(addPeople(db, asha.id, [{ name: "Mother" }, { name: "Me" }])).rejects.toThrow(/Asha already has a seat/);
+    await expect(addPeople(db, others[0]!.id, [{ name: "Mother" }])).rejects.toEqual(code("FORBIDDEN"));
+    expect((await viewCart(db, asha)).guests!.map((g) => g.name)).toEqual(["Asha", "Meher", "Kabir"]);
+  });
+
+  it("lets the host pay for them, so the host's budget counts their dishes too", async () => {
+    const { asha, others } = await seat({ budget: plain.price + 1 }, { Meher: {} });
+    await addPeople(db, asha.id, [{ name: "Mother" }]);
+    await add(asha, plain.id);
+    await add(asha, plain.id, "Meher");
+    expect((await viewCart(db, asha)).needs_extra_confirmation).toEqual([]);
+    const cart = await add(asha, plain.id, "Mother");
+    expect(cart.guests!.map((g) => g.amount)).toEqual([2 * plain.price, plain.price, 0]);
+    expect(cart.needs_extra_confirmation).toEqual(["OVER_BUDGET"]);
+    expect((await tableView(db, others[0]!)).seats.map((s) => s.amount)).toEqual([2 * plain.price, plain.price, 0]);
+  });
+
+  it("makes the host preview again when somebody was added after the preview", async () => {
+    const asha = await person("Asha");
+    await add(asha, plain.id);
+    const { confirmation_id } = await previewOrder(db, asha.id);
+    await addPeople(db, asha.id, [{ name: "Mother" }]);
+    await expect(placeOrder(db, asha.id, confirmation_id)).rejects.toEqual(code("CART_CHANGED"));
+    await add(asha, plain.id, "Mother");
+    const placed = await placeOrder(db, asha.id, (await previewOrder(db, asha.id)).confirmation_id);
+    expect(placed).toMatchObject({ status: "PLACED", order: { items: [{ for: "Asha" }, { for: "Mother" }] } });
+    await removeGuest(db, asha.id, "Mother");
+    expect((await viewCart(db, asha)).guests).toHaveLength(1);
   });
 });
 
