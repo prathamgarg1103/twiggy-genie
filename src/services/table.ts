@@ -55,6 +55,8 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  */
 export function whoseDish(user: User, { host, members }: Party, forGuest?: string): { owner: User; shared: boolean } {
   if (forGuest === undefined) return { owner: user, shared: false };
+  // Only a host's tools list for_guest. When somebody else sends it anyway, nothing has checked it yet.
+  if (typeof forGuest !== "string") throw new AppError("INVALID_INPUT", "for_guest must be a name.");
   const shared = sameName(forGuest, EVERYONE);
   const named = shared ? [host] : members.filter((m) => sameName(m.name, forGuest));
   // Never guess between two people: a wrong guess could serve someone their allergen.

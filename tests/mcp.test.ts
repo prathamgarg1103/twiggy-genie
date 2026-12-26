@@ -189,6 +189,13 @@ describe("tools for each role", () => {
     expect(await inputs(client, "add_to_cart")).not.toContain("for_guest");
   });
 
+  it("explains a for_guest that is not a name, also to someone eating alone", async () => {
+    const { call } = await connect();
+    for (const for_guest of [null, 5]) {
+      expect((await call("add_to_cart", { dish_id: "D0001", for_guest })).text).toContain("INVALID_INPUT");
+    }
+  });
+
   it("lets a host order for everyone, and keeps host-only actions from a guest", async () => {
     const asha = await person("Asha");
     const meher = await person("Meher", ["peanut"]);
