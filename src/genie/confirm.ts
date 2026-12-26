@@ -25,12 +25,15 @@ const YES = [
   "👍", "👌", "✅",
 ].sort((a, b) => b.length - a.length);
 
+/** Letters, emoji, a smile and signs that do not change a yes. Any other sign might: "？", "؟", "✗", ":(" or "/". */
+const PLAIN = /^([\p{L}\p{M}\p{N}\p{Extended_Pictographic}\p{Emoji_Modifier}\s.,!…।'"’“”-]|:-?\))*$/u;
+
 /**
  * True only if the whole message is made of yes phrases. "yes please, go ahead" is a yes.
  * "yes but make it two", "ok cancel it", "ok 👎" and "yes?" are not, so they go to the model instead.
  */
 export function isYes(text: string): boolean {
-  if (text.includes("?")) return false;
+  if (!PLAIN.test(text)) return false;
   const words = text.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+|\p{Extended_Pictographic}/gu) ?? [];
   let rest = words.filter((word) => !POLITE.has(word)).join(" ");
   if (rest === "") return false;
