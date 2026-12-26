@@ -25,7 +25,10 @@ export async function handleMcp(request: Request, db: Db): Promise<Response> {
     }
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     await createMcpServer(db, user, await party(db, user)).connect(transport);
-    return await transport.handleRequest(request, { parsedBody: message });
+    // The SDK turns away clients that do not accept event streams. We only ever answer in JSON, so they are welcome.
+    const headers = new Headers(request.headers);
+    headers.set("Accept", "application/json, text/event-stream");
+    return await transport.handleRequest(new Request(request.url, { method: "POST", headers }), { parsedBody: message });
   } catch (error) {
     const response = errorResponse(error);
     if (response.status === 401) response.headers.set("WWW-Authenticate", "Bearer");

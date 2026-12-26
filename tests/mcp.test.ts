@@ -53,6 +53,15 @@ describe("MCP server", () => {
     expect((await post({ Authorization: `Bearer ${token}` })).status).toBe(200);
   });
 
+  it("answers a client that asks for JSON only, or for anything, like curl does", async () => {
+    const token = await issueToken(db, (await makeUser(db)).id, "eval");
+    for (const Accept of ["application/json", "*/*"]) {
+      const response = await post({ Authorization: `Bearer ${token}`, Accept });
+      expect(response.status, Accept).toBe(200);
+      expect((await response.json()).result.tools.length, Accept).toBeGreaterThanOrEqual(8);
+    }
+  });
+
   it("exposes every required tool with input and output schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
