@@ -60,13 +60,17 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
   const waiting = !streaming && !chat.error && !lost && chat.messages.at(-1)?.role === "user";
   const busy = streaming || waiting;
 
-  // Answers can arrive out of order. Only the newest request may change the screen.
-  const newest = useRef(0);
+  // Answers can arrive out of order. One that is older than what the screen shows is thrown away.
+  // Waiting for the newest instead would show nothing at all when answers take longer than REFRESH_MS.
+  const asked = useRef(0);
+  const shown = useRef(0);
   const load = useCallback(
     async (request: () => Promise<TableView>) => {
-      const mine = ++newest.current;
+      const mine = ++asked.current;
       const view = await request();
-      if (mine === newest.current) setTable(view);
+      if (mine < shown.current) return;
+      shown.current = mine;
+      setTable(view);
     },
     [],
   );
