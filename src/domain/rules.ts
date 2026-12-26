@@ -107,7 +107,7 @@ export function normalizeAllergens(input: string[]): Allergen[] {
     if (word === "") continue;
     const candidates = [word, word.replace(/s$/, "")];
     const known = ALLERGENS.find((a) => candidates.includes(a));
-    const alias = candidates.map((c) => ALIASES[c]).find((a) => a !== undefined);
+    const alias = Object.entries(ALIASES).find(([name]) => candidates.includes(name))?.[1];
     if (known) result.add(known);
     else if (alias) alias.forEach((a) => result.add(a));
     else {

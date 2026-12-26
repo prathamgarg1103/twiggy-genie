@@ -37,6 +37,8 @@ describe("allergens", () => {
   });
   it("rejects an allergen the data cannot protect against", () => {
     expect(() => normalizeAllergens(["sesame"])).toThrow(/no data/);
+    // Every JavaScript object has these two, so a plain lookup finds something that is not an allergen.
+    for (const word of ["constructor", "__proto__"]) expect(() => normalizeAllergens([word])).toThrow(/no data/);
   });
   it("tags fish dishes, which the dataset leaves untagged", () => {
     expect(tagFish({ name: "Fish Fry (Large)", allergens: [] }).allergens).toEqual(["fish"]);
