@@ -6,7 +6,7 @@ import { Join } from "@/components/door/join";
 import { getDb } from "@/src/db/client";
 import { AppError } from "@/src/domain/errors";
 import { SESSION_COOKIE } from "@/src/http/api";
-import { inviteView } from "@/src/services/table";
+import { inviteView, sitsAt } from "@/src/services/table";
 import { userForToken } from "@/src/services/users";
 
 type Props = { params: Promise<{ code: string }> };
@@ -21,14 +21,16 @@ const findInvite = cache(async (code: string) => {
   }
 });
 
-async function signedInMe(): Promise<Me | null> {
+/** Who opens the link, and whether they already sit at this table. */
+async function visitor(code: string): Promise<{ me: Me | null; seated: boolean }> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+  if (!token) return { me: null, seated: false };
   try {
-    const { name, email, diet, allergens, city, address, budget } = await userForToken(getDb(), token);
-    return { name, email, diet, allergens, city, address, budget };
+    const { id, name, email, diet, allergens, city, address, budget } = await userForToken(getDb(), token);
+    const me = { name, email, diet, allergens, city, address, budget };
+    return { me, seated: await sitsAt(getDb(), id, code) };
   } catch (error) {
-    if (error instanceof AppError && error.code === "UNAUTHENTICATED") return null;
+    if (error instanceof AppError && error.code === "UNAUTHENTICATED") return { me: null, seated: false };
     throw error;
   }
 }
@@ -45,6 +47,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function InvitePage({ params }: Props) {
   const { code } = await params;
-  const [invite, me] = await Promise.all([findInvite(code), signedInMe()]);
-  return <Join code={code} invite={invite} me={me} />;
+  const [invite, { me, seated }] = await Promise.all([findInvite(code), visitor(code)]);
+  return <Join code={code} invite={invite} me={me} seated={seated} />;
 }

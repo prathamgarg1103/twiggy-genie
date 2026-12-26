@@ -227,6 +227,16 @@ export async function removeGuest(db: Db, userId: string, name: string): Promise
   });
 }
 
+/** Whether this user already sits at the open table behind an invite code. */
+export async function sitsAt(db: Db, userId: string, code: string): Promise<boolean> {
+  const rows = await db.query(
+    `SELECT 1 FROM users u JOIN dining_tables t ON t.id = u.table_id
+     WHERE u.id = $1 AND t.code = $2 AND t.closed_at IS NULL`,
+    [userId, cleanCode(code)],
+  );
+  return rows.length > 0;
+}
+
 /** What the invite page shows before someone sits down. No rules, dishes or addresses. */
 export async function inviteView(db: Db, code: string): Promise<InviteView> {
   const [view] = await db.query<InviteView>(

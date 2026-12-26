@@ -104,7 +104,7 @@ Without `DATABASE_URL` the app uses an embedded Postgres in `.pglite/`, so there
 open it at a time: stop the app before you seed again.
 
 ```bash
-npm test                 # 289 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
+npm test                 # 290 tests: rules, API, MCP server, shared tables, Genie, drawings and the eval scorer
 npm run typecheck
 npm run eval             # Genie on 57 orders. Needs a Gemini key. Add -- --rpm 10 on the free tier.
 npx tsx scripts/smoke.ts https://twiggy-genie-nine-bay.vercel.app    # orders a meal through a running server with the official MCP client

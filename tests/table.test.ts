@@ -3,7 +3,7 @@ import type { Db } from "../src/db/client";
 import type { Allergen, Diet } from "../src/domain/rules";
 import { addAllergy, addToCart, updateCartItem, viewCart } from "../src/services/cart";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../src/services/orders";
-import { addPeople, inviteView, joinTable, leaveTable, MAX_SEATS, openTable, removeGuest } from "../src/services/table";
+import { addPeople, inviteView, joinTable, leaveTable, MAX_SEATS, openTable, removeGuest, sitsAt } from "../src/services/table";
 import { tableView } from "../src/services/table-view";
 import { createGuest, type User } from "../src/services/users";
 import { findDish, freshDb } from "./helpers";
@@ -202,6 +202,17 @@ describe("sitting down and getting up", () => {
     await joinTable(db, meher.id, invite);
     expect((await viewCart(db, meher)).items).toHaveLength(1);
     expect((await tableView(db, asha)).seats.map((s) => s.name)).toEqual(["Asha", "Meher"]);
+  });
+
+  it("knows who already sits at the table behind an invite link", async () => {
+    const [host, friend] = [await person("Asha"), await person("Ravi")];
+    const { code: invite } = await openTable(db, host.id);
+    expect(await sitsAt(db, host.id, invite)).toBe(true);
+    expect(await sitsAt(db, friend.id, invite)).toBe(false);
+    await joinTable(db, friend.id, invite);
+    expect(await sitsAt(db, friend.id, invite)).toBe(true);
+    await leaveTable(db, host.id);
+    expect(await sitsAt(db, host.id, invite)).toBe(false);
   });
 
   it("refuses a taken name, a full table and a code nobody has", async () => {

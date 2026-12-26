@@ -17,7 +17,8 @@ import { EMPTY, explain, useRulesForm } from "./use-rules-form";
 const goToTable = () => window.location.assign("/");
 
 /** What a friend sees behind an invite link. `invite` is null when the table has closed or never existed. */
-export function Join({ code, invite, me }: { code: string; invite: InviteView | null; me: Me | null }) {
+export function Join(props: { code: string; invite: InviteView | null; me: Me | null; seated: boolean }) {
+  const { code, invite, me, seated } = props;
   return (
     <div className={css.wall}>
       <header className={css.top}>
@@ -27,7 +28,15 @@ export function Join({ code, invite, me }: { code: string; invite: InviteView | 
         </span>
       </header>
       <main className={css.join}>
-        {invite ? (
+        {seated ? (
+          <div className={css.pitch}>
+            <h1>You already sit at this table.</h1>
+            <p>This link is for your friends. To try it as a second person, open it in a private window or on another phone.</p>
+            <a className={`${ui.button} ${ui.main}`} href="/">
+              Back to the table
+            </a>
+          </div>
+        ) : invite ? (
           <>
             <div className={css.pitch}>
               <h1>{invite.host} kept a chair for you.</h1>
