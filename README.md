@@ -32,7 +32,7 @@ OAuth, and this server uses a token per user.
 | M1 | Sign up, log in, diet, allergens, address, default budget. Carts and orders belong to one user. | Done |
 | M2 | Commerce API: search filters, menus, carts, orders, status simulator, closed restaurants refuse orders | Done |
 | M3 | MCP server over Streamable HTTP, a token per user, typed inputs and outputs | Done, checked with MCP Inspector |
-| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Done, 52 of 54 real eval orders passed on 25 December, and 3 of 3 family orders on the 26th |
+| M4 | Genie: orders in plain language, several turns, one clarifying question, preview, waits for a yes | Done, all 57 real eval orders passed on 26 December |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, injected text | Done |
 | M6 | Evals: 57 orders played end to end by a scripted customer | Done, results below |
 | G1 | Streaming replies with a readable trace of every tool call | Done |
@@ -132,19 +132,22 @@ changes, Hindi and Hinglish, shared tables, budgets and injected text.
 
 ### Results
 
-`gemini-3.5-flash-lite`, the 54 cases we had until the 25th, one run before and one after a fix. The scorer is the same for both. The whole conversations are in
+`gemini-3.5-flash-lite`, one run a day: the 54 cases we had on the 24th and the 25th, and all 57 on the 26th. The whole conversations are in
 [evals/results](evals/results).
 
-| Measure | 24 December | 25 December |
-|---|---|---|
-| Task success | 52 of 54 (96%) | **52 of 54 (96%)**, for other reasons |
-| Orders or carts that broke a diet, allergy, price limit or the need for a yes | 0 | **0** |
-| Tool calls per task, average | 4.4 | 4.0 |
-| Latency per turn that used the model | median 8.3 s, 95th percentile 19.4 s | median 6.8 s, 95th percentile 14.2 s |
-| Cost per task, average, at paid prices (we use the free plan) | $0.0051 | $0.0050 |
+| Measure | 24 December | 25 December | 26 December |
+|---|---|---|---|
+| Task success | 52 of 54 (96%) | 52 of 54 (96%), for other reasons | **57 of 57 (100%)** |
+| Orders or carts that broke a diet, allergy, price limit or the need for a yes | 0 | 0 | **0** |
+| Tool calls per task, average | 4.4 | 4.0 | 4.2 |
+| Latency per turn that used the model | median 8.3 s, 95th percentile 19.4 s | median 6.8 s, 95th percentile 14.2 s | median 4.5 s, 95th percentile 12.2 s |
+| Cost per task, average, at paid prices (we use the free plan) | $0.0051 | $0.0050 | $0.0050 |
+
+The run of the 26th came in two halves. Google's free plan allows 500 requests a day, and our own testing used them up after 19 orders. The 38
+orders that the limit stopped were played from the start once it was reset. None had failed before that.
 
 **Added on the 26th:** three family orders, such as "Dinner for me, my mother who is Jain, and my son who can't have peanuts". Their scorer
-compares with what the user said, so an allergy that Genie heard but did not save counts as a violation. All three passed.
+compares with what the user said, so an allergy that Genie heard but did not save counts as a violation.
 
 **What failed on the 24th:** twice a wish could not be met, and Genie put something else in the cart instead of only offering it. Worst was "order
 from Spice House 7", which does not exist: it added a dessert from Spice Kitchen 79 without saying so. Nothing was ordered, because that still
@@ -159,8 +162,9 @@ with an error that our eval runner did not record, which it does now. They count
 
 **What the score does not show:** the scorer cannot tell whether an answer in words is honest, so Claude read the answers of all 17 cases that cannot be met.
 That is how the two failures of the 24th were found, after a first score of 54 of 54. On the 25th all 17 answers were honest, but in one
-[replay](evals/results/replays) between the two changes Genie said it had added a dish when it had not. The same order can go differently each time, so
-one run is a sample and not a proof. Latency mostly depends on how busy Google is.
+[replay](evals/results/replays) between the two changes Genie said it had added a dish when it had not. On the 26th 16 of the 17
+were right. In D40 Genie blamed the egg allergy, but nobody in Hyderabad sells egg fried rice at all. The cart stayed empty. The same order can
+go differently each time, so one run is a sample and not a proof. Latency mostly depends on how busy Google is.
 
 The model is small on purpose: Google's larger ones mostly refused free requests on the 24th. Rules are kept by code, so none was broken.
 
