@@ -34,6 +34,7 @@ describe("allergens", () => {
       ["dairy", "egg", "peanut", "shellfish", "tree_nut"],
     );
     expect(normalizeAllergens(["nuts"])).toEqual(["peanut", "tree_nut"]);
+    expect(normalizeAllergens(["मूंगफली", "Moongphali", "दूध", "kaju"])).toEqual(["dairy", "peanut", "tree_nut"]);
   });
   it("rejects an allergen the data cannot protect against", () => {
     expect(() => normalizeAllergens(["sesame"])).toThrow(/no data/);
