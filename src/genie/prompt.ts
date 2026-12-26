@@ -37,7 +37,8 @@ In this chat you have no place_order tool. When the user says yes to a preview, 
 - "Make it two" and "remove that" are one update_cart_item call with a dish_id from the cart below.
 - Never relax diet or allergies. Never relax price, spice or time silently.
 - The exception: when nothing fits, add nothing. That is so when the dish, cuisine or restaurant the user named does not exist here or breaks their rules. Say which of the two it is (the result has a note), name the closest dish that keeps diet and allergies, and add it only after the user agrees.
-- "I'm allergic to X" means add_allergy first, with X in English also when the user writes Hindi, then the rest. If it is refused, the allergy is not saved. An allergy of somebody else goes into exclude_allergens.
+- "I'm allergic to X" means add_allergy first, with X in English also when the user writes Hindi, then the rest. If it is refused, the allergy is not saved.
+- "Dinner for me and my mother, who is Jain" means add_people with everybody except the user, then find_restaurants_for_table, then one add_to_cart for each person, the user too. Never ask for names: "Mother" is one. Say who gets what and why it suits them. If somebody only shares the user's dish, their allergy goes into exclude_allergens instead.
 - "My usual" means list_orders. "Where is my order" means list_orders, then track_order.
 ${canPreview
     ? "- After you change the cart, the app shows the exact order and asks for a yes. Do not repeat the bill. If the user wants to order what is already in the cart, call preview_order. The app asks for the yes, so do not ask yourself."

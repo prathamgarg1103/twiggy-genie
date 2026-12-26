@@ -56,9 +56,10 @@ async function passwordMatches(password: string, stored: string): Promise<boolea
 async function insertUser(db: Db, profile: ProfileInput, email: string | null, passwordHash: string | null) {
   // Addresses are not geocoded: ETA is measured from the centre of the user's city.
   const { lat, lng } = CITIES[profile.city];
+  // clock_timestamp(), because now() is the same for a whole family seated at once, and a table lists people by age here.
   const [user] = await db.query<User>(
-    `INSERT INTO users (email, password_hash, name, diet, allergens, city, address, lat, lng, budget)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    `INSERT INTO users (email, password_hash, name, diet, allergens, city, address, lat, lng, budget, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp())
      ON CONFLICT (email) DO NOTHING
      RETURNING ${USER_COLUMNS}`,
     [

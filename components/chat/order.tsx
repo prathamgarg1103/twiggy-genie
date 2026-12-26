@@ -112,7 +112,7 @@ function Items({ cart }: { cart: CartView }) {
       <div key={person} className={css.person}>
         <p>
           <strong>{guest ? guest.name : "To share"}</strong>
-          {guest && <span>pays {rupees(guest.amount)}</span>}
+          {guest && guest.amount > 0 && <span>pays {rupees(guest.amount)}</span>}
         </p>
         <ItemList items={items} />
       </div>
@@ -138,7 +138,7 @@ function ItemList({ items }: { items: CartView["items"] }) {
 
 /** The first yes was not enough: the order is large, or over a budget. */
 export function SecondQuestion({ result, context }: { result: Reconfirm; context: OrderContext }) {
-  const shared = context.table.seats.length > 1;
+  const friendsPay = context.table.seats.some((seat) => !seat.is_host && seat.amount > 0);
   return (
     <section className={`${css.order} ${css.second}`} aria-label="Second question before ordering">
       <div className={css.sheet}>
@@ -147,7 +147,7 @@ export function SecondQuestion({ result, context }: { result: Reconfirm; context
           {result.reasons.includes("ABOVE_2000") && <li>It costs more than {rupees(2000)}.</li>}
           {result.reasons.includes("OVER_BUDGET") && (
             <li>
-              {shared || result.budget === null
+              {friendsPay || result.budget === null
                 ? "Someone’s share is over their own budget."
                 : `It is over your ${rupees(result.budget)} budget.`}
             </li>

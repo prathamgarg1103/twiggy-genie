@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import type * as s from "../mcp/schemas";
+import type { PersonInput } from "../services/table";
 
 /** A tool call that Twiggy refused, such as a dish that breaks the user's diet. */
 export interface Refusal {
@@ -15,6 +16,7 @@ interface Call<Input, Output> {
 export type GenieTools = {
   search_restaurants: Call<s.SearchFilters & { for_guest?: string }, s.SearchResult>;
   get_menu: Call<{ restaurant_id: string; exclude_allergens?: string[]; for_guest?: string }, s.MenuResult>;
+  add_people: Call<{ people: PersonInput[] }, s.CartView>;
   find_restaurants_for_table: Call<s.TableSearchFilters, s.TableSearchResult>;
   add_to_cart: Call<
     { dish_id: string; quantity?: number; replace_cart?: boolean; exclude_allergens?: string[]; for_guest?: string },

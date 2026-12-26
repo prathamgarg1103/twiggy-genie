@@ -53,7 +53,7 @@ export interface PendingConfirmation {
 
 /**
  * The confirmation id a yes would agree to, or null if there is nothing to agree to.
- * It must come from Genie's latest reply, after its last cart change. If that reply also
+ * It must come from Genie's latest reply, after its last change of the cart or the table. If that reply also
  * asked a question, a yes could be the answer to the question, so it does not count.
  */
 export function pendingConfirmation(messages: GenieMessage[]): PendingConfirmation | null {
@@ -65,6 +65,7 @@ export function pendingConfirmation(messages: GenieMessage[]): PendingConfirmati
     if (!("output" in part) || isRefusal(part.output as object)) continue;
     if (part.type === "tool-ask_user") return null;
     if (part.type === "tool-add_to_cart" || part.type === "tool-update_cart_item") pending = null;
+    if (part.type === "tool-add_people") pending = null;
     if (part.type === "tool-preview_order" && part.state === "output-available" && !isRefusal(part.output)) {
       const { confirmation_id, expires_at, cart } = part.output;
       pending = { id: confirmation_id, expires_at, total: cart.total };

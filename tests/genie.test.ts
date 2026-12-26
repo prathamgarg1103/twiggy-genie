@@ -284,14 +284,46 @@ describe("at a shared table", () => {
     expect(await orderCount()).toBe(0);
   });
 
-  it("asks again when a share is over budget, without naming the budget", async () => {
-    await signIn({ budget: 100 });
+  it("asks again when a friend's share is over their budget, without naming the budget", async () => {
     const { code } = await openTable(db, user.id);
-    await joinAsGuest(db, code, { name: "Meher", diet: "veg", allergens: [], budget: null });
+    const meher = await joinAsGuest(db, code, { name: "Meher", diet: "veg", allergens: [], budget: 100 });
+    await addToCart(db, meher.id, { dish_id: dish.id, quantity: 1 });
     await send("add it", scripted(add(), "Added."));
     const reply = await send("yes");
     expect(words(reply)).toContain("Someone's share is above their own budget.");
     expect(words(reply)).not.toContain("₹100");
+  });
+});
+
+describe("a family in one sentence", () => {
+  const family: Step = [["add_people", { people: [{ name: "Mother", diet: "jain" }, { name: "Son", allergens: ["peanut"] }] }]];
+  const dinner = async (): Promise<Step> => {
+    const { id: dish_id } = await findDish(
+      db, "r.city = 'Bengaluru' AND r.is_open AND d.veg_type = 'veg' AND d.jain_friendly AND NOT 'peanut' = ANY(d.allergens)",
+    );
+    return ["Mother", "Son", undefined].map((for_guest) => ["add_to_cart", { dish_id, for_guest }]);
+  };
+
+  it("gets a seat and a dish each, and one yes orders for everyone", async () => {
+    const reply = await send("Dinner for me, my mother who is Jain, and my son who can't have peanuts",
+      scripted(family, [["find_restaurants_for_table", {}]], await dinner(), "Something for each of you."));
+    expect(output(reply, "tool-find_restaurants_for_table")!.restaurants[0].options.map((o: any) => o.name)).toEqual(["Eval user", "Mother", "Son"]);
+    expect(output(reply, "tool-preview_order")!.cart.guests).toMatchObject([
+      { diet: "nonveg" }, { name: "Mother", diet: "jain", amount: 0 }, { name: "Son", allergens: ["peanut"], amount: 0 },
+    ]);
+    const { order } = output(await send("yes"), "tool-place_order")!;
+    expect(order.items.map((item: any) => item.for).sort()).toEqual(["Eval user", "Mother", "Son"]);
+  });
+
+  it("names the user's budget when it asks again, because nobody else pays", async () => {
+    await signIn({ budget: 100 });
+    await send("Dinner for us", scripted(family, await dinner(), "Done."));
+    expect(words(await send("yes"))).toContain("Your usual budget is ₹100");
+  });
+
+  it("does not take a yes for a preview that was made before somebody sat down", async () => {
+    await send("add it", scripted(add(), [["preview_order", {}]], family, "Mother and Son are seated."));
+    expect(await onScreen(user.id)).toBeNull();
   });
 });
 

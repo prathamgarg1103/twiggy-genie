@@ -1,5 +1,5 @@
 import { isRefusal, type GenieMessage, type ToolName } from "@/src/genie/types";
-import { rupees } from "../ui";
+import { ALLERGEN_LABEL, DIET_LABEL, rupees } from "../ui";
 
 /** One tool call inside a reply. */
 export type ToolPart = Extract<GenieMessage["parts"][number], { type: `tool-${ToolName}` }>;
@@ -19,6 +19,7 @@ export function outcomeOf(part: ToolPart): Outcome {
 const DOING: Record<ToolName, string> = {
   search_restaurants: "Looking for dishes",
   get_menu: "Reading a menu",
+  add_people: "Seating the others",
   find_restaurants_for_table: "Finding a place that suits everyone",
   add_to_cart: "Adding a dish",
   update_cart_item: "Changing a quantity",
@@ -59,6 +60,15 @@ export function describe(part: ToolPart): { text: string; result: string } {
       const allowed = part.output.dishes.filter((dish) => dish.allowed_for_user).length;
       const eater = part.input.for_guest ?? "you";
       return { text: `Read the menu of ${part.output.name}`, result: `${allowed} of ${part.output.dishes.length} fit ${eater}` };
+    }
+    case "tool-add_people": {
+      const { guests = [] } = part.output;
+      // The rules as the shop saved them, not as the model said them, so a misheard allergy is easy to spot.
+      const seated = part.input.people.map(({ name }) => {
+        const { diet, allergens } = guests.find((g) => g.name.toLowerCase() === name.trim().toLowerCase())!;
+        return `${name} (${[DIET_LABEL[diet], ...allergens.map((a) => `no ${ALLERGEN_LABEL[a]}`)].join(", ")})`;
+      });
+      return { text: `Seated ${seated.join(" and ")}`, result: `${guests.length} at the table` };
     }
     case "tool-find_restaurants_for_table": {
       const f = part.input;

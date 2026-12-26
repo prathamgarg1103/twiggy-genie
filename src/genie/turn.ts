@@ -66,7 +66,7 @@ export async function runTurn(input: TurnInput): Promise<ReadableStream<InferUIM
   let answer: (writer: Writer) => Promise<void>;
   const yes = pending !== null && isYes(text) && shop.has("place_order");
   if (yes && pending.id === seen) {
-    answer = (writer) => placeOrder(writer, shop, phrases, pending.id, user.table_id !== null);
+    answer = (writer) => placeOrder(writer, shop, phrases, pending.id);
   } else if (yes || (text === PREVIEW_REQUEST && shop.has("preview_order"))) {
     // A yes without the preview on the screen: the reply was made in another window, for example. So show it first.
     answer = (writer) => showPreview(writer, shop, phrases);
@@ -130,9 +130,7 @@ async function showPreview(writer: Writer, shop: Shop, phrases: Phrases): Promis
   say(writer, phrases.ask(rupees(preview.cart.total)));
 }
 
-async function placeOrder(
-  writer: Writer, shop: Shop, phrases: Phrases, confirmation_id: string, atTable: boolean,
-): Promise<void> {
+async function placeOrder(writer: Writer, shop: Shop, phrases: Phrases, confirmation_id: string): Promise<void> {
   const result = await callTool(writer, shop, "place_order", { confirmation_id });
   if (isRefusal(result)) {
     const { code, message } = result.error;
@@ -149,18 +147,20 @@ async function placeOrder(
     const { restaurant, eta_minutes } = result.order;
     say(writer, phrases.placed(restaurant.name, eta_minutes!));
   } else {
-    say(writer, `${whyAskAgain(result, phrases, atTable)} ${phrases.askAgain}`);
+    const cart = await shop.call("view_cart", {});
+    const friendsPay = !isRefusal(cart) && (cart.guests ?? []).slice(1).some((guest) => guest.amount > 0);
+    say(writer, `${whyAskAgain(result, phrases, friendsPay)} ${phrases.askAgain}`);
   }
 }
 
 type AskAgain = Extract<PlaceResult, { status: "RECONFIRMATION_REQUIRED" }>;
 
-function whyAskAgain({ reasons, total, budget }: AskAgain, phrases: Phrases, atTable: boolean): string {
+function whyAskAgain({ reasons, total, budget }: AskAgain, phrases: Phrases, friendsPay: boolean): string {
   const why = [];
   if (reasons.includes("ABOVE_2000")) why.push(phrases.above2000(rupees(total)));
   if (reasons.includes("OVER_BUDGET")) {
     // The result does not say whose share it is, and another person's budget is private.
-    why.push(atTable ? phrases.shareOverBudget : phrases.overBudget(rupees(budget!), rupees(total)));
+    why.push(friendsPay ? phrases.shareOverBudget : phrases.overBudget(rupees(budget!), rupees(total)));
   }
   return why.join(" ");
 }
@@ -185,10 +185,9 @@ async function askModel(
       execute: async (args) => {
         const output = await shop.call(name as ShopTool, args);
         if (!isRefusal(output)) {
-          if (name === "add_to_cart" || name === "update_cart_item") {
-            unseen = output as CartView;
-            previewed = null;
-          }
+          if (name === "add_to_cart" || name === "update_cart_item") unseen = output as CartView;
+          // A preview is for certain dishes and certain people. After a change of either, a yes to it orders nothing.
+          if (name === "add_to_cart" || name === "update_cart_item" || name === "add_people") previewed = null;
           if (name === "preview_order") {
             unseen = null;
             previewed = (output as OrderPreview).cart.total;
