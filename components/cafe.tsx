@@ -183,6 +183,7 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
             onClear={async () => {
               await api.clearChat();
               chat.setMessages([]);
+              chat.clearError();
             }}
           />
         </section>

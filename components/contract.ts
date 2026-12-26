@@ -26,7 +26,7 @@ export interface ChatProps {
   /** Cancels without asking the model, so it also works when the model does not. */
   onCancel(orderId: string): Promise<void>;
   /** Forgets the conversation. The cart stays. */
-  onClear(): void;
+  onClear(): Promise<void>;
 }
 
 export interface TableSideProps {

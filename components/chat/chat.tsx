@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatProps } from "../contract";
+import { explain } from "../table/dishes";
 import { Button } from "../ui";
 import css from "./chat.module.css";
 import { Composer } from "./composer";
@@ -111,19 +112,28 @@ export function Chat(props: ChatProps) {
 }
 
 /** Asks once, in place, before the conversation is forgotten. */
-function NewChat({ busy, onClear }: { busy: boolean; onClear(): void }) {
+function NewChat({ busy, onClear }: { busy: boolean; onClear(): Promise<void> }) {
   const [asking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   if (!asking) {
     return (
-      <Button look="quiet" className={css.newChat} disabled={busy} onClick={() => setAsking(true)}>
+      <Button
+        look="quiet"
+        className={css.newChat}
+        disabled={busy}
+        onClick={() => {
+          setFailure(null);
+          setAsking(true);
+        }}
+      >
         New chat
       </Button>
     );
   }
   return (
     <div className={css.asking} role="group" aria-label="Start a new chat">
-      <span>Forget this chat? Your cart stays.</span>
-      <Button look="quiet" disabled={busy} onClick={onClear}>
+      <span role={failure ? "alert" : undefined}>{failure ?? "Forget this chat? Your cart stays."}</span>
+      <Button look="quiet" disabled={busy} onClick={() => onClear().catch((error) => setFailure(explain(error)))}>
         Forget it
       </Button>
       <Button look="quiet" autoFocus onClick={() => setAsking(false)}>
