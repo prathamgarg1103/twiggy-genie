@@ -133,6 +133,11 @@ describe("MCP server", () => {
     const typo = await call("search_restaurants", { allergens: ["peanut"] });
     expect(typo.isError).toBe(true);
     expect(typo.text).toContain("allergens");
+    for (const filter of ["gluten_free", "nutFree", "no_nuts"]) {
+      const invented = await call("search_restaurants", { [filter]: true });
+      expect(invented.isError, filter).toBe(true);
+      expect(invented.text).toContain("exclude_allergens");
+    }
   });
 
   it("ignores extra arguments that have nothing to do with safety", async () => {

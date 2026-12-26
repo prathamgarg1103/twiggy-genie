@@ -28,7 +28,7 @@ const limit = z.number().int().min(1).max(20).optional().describe("How many rest
  * dropping it silently could put somebody's allergen on the plate.
  */
 export function inputObject<S extends z.ZodRawShape>(shape: S) {
-  const aboutSafety = /allerg|avoid|exclud|without|diet|veg|jain/i;
+  const aboutSafety = /allerg|avoid|exclud|without|diet|veg|jain|free$|^no_/i;
   return z.looseObject(shape).check((ctx) => {
     for (const key of Object.keys(ctx.value)) {
       if (key in shape || !aboutSafety.test(key)) continue;
