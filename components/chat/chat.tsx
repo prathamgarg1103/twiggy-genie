@@ -29,7 +29,7 @@ export function Chat(props: ChatProps) {
   const toEnd = () => scroller.current!.scrollTo({ top: scroller.current!.scrollHeight });
   useLayoutEffect(() => {
     if (following) toEnd();
-  }, [messages, status, following]);
+  }); // After every change, because an order card also grows when its status arrives.
 
   const wasBusy = useRef(false);
   useEffect(() => {
