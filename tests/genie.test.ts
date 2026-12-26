@@ -295,6 +295,16 @@ describe("at a shared table", () => {
   });
 });
 
+describe("an allergy told in Hindi", () => {
+  // Live on 26 December: the model called add_allergy with "मूंगफली", which the shop does not know, and went on as if it were saved.
+  it("is to be saved under its English name, the only one the shop knows", async () => {
+    const model = scripted("ठीक है।");
+    await send("मुझे मूंगफली से एलर्जी है", model);
+    const { content: prompt } = model.doStreamCalls[0]!.prompt.find((m) => m.role === "system")!;
+    expect(prompt).toContain("add_allergy first, with X in English");
+  });
+});
+
 describe("a wish that nothing meets", () => {
   // Evals D06 and D26: the prompt said "add without asking" and "offer the closest", so the model added a dish nobody asked for.
   it("is told to the model as the one exception to adding without asking", async () => {
