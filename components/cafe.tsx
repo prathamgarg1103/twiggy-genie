@@ -88,16 +88,21 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
   useEffect(() => {
     if (!waiting) return;
     const since = Date.now();
+    let over = false; // An answer that arrives after the reply was found must not wipe the next question.
     const timer = setInterval(async () => {
       try {
         const { messages } = await api.chat();
+        if (over) return;
         if (messages.at(-1)?.role === "assistant") setMessages(messages);
         else if (Date.now() - since > GIVE_UP_MS) setLost(true);
       } catch {
         setOffline(true);
       }
     }, LOOK_AGAIN_MS);
-    return () => clearInterval(timer);
+    return () => {
+      over = true;
+      clearInterval(timer);
+    };
   }, [waiting, setMessages]);
 
   // Genie's tools change the cart while it talks, so look again after each finished call.
