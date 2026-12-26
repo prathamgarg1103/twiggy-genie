@@ -128,6 +128,7 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
   const myself: Me = { ...me, diet: seat.diet, allergens: seat.allergens };
   const send = (text: string) => {
     setSide("chat");
+    setLost(false);
     chat.sendMessage({ text });
   };
 
@@ -184,6 +185,7 @@ export function Cafe(initial: { me: Me; table: TableView; messages: GenieMessage
               await api.clearChat();
               chat.setMessages([]);
               chat.clearError();
+              setLost(false);
             }}
           />
         </section>
