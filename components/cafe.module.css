@@ -77,6 +77,8 @@
 }
 .chat,
 .table {
+  /* Words for screen readers are absolutely positioned. Without this they stay outside the scroller and make the page longer. */
+  position: relative;
   min-height: 0;
   overflow: hidden;
 }
