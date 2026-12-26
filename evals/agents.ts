@@ -98,7 +98,7 @@ function genie(db: Db, token: string, model: Model): Agent {
     const user = await userForToken(db, token);
     // The same id the browser would send: the preview in the reply before this message.
     const seen = pendingConfirmation(messages)?.id ?? null;
-    const stream = await runTurn({ db, user, token, text, seen, model, modelId: model.modelId });
+    const stream = await runTurn({ db, user, token, text, seen, model, modelId: model.modelId, modelMs: 600_000 });
     let message: GenieMessage | undefined;
     for await (const m of readUIMessageStream<GenieMessage>({ stream, terminateOnError: true })) message = m;
     if (!message) throw new Error("runTurn sent no message");

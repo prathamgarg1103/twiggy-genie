@@ -28,6 +28,8 @@ export interface TurnInput {
   model: LanguageModel;
   /** Recorded in the stats, e.g. "gemini-helium". */
   modelId: string;
+  /** How long the model may take in all. The evals allow more, because they pause between model calls. */
+  modelMs?: number;
 }
 
 type Writer = UIMessageStreamWriter<GenieMessage>;
@@ -164,7 +166,7 @@ function whyAskAgain({ reasons, total, budget }: AskAgain, phrases: Phrases, atT
 }
 
 async function askModel(
-  writer: Writer, shop: Shop, phrases: Phrases, { user, model, modelId }: TurnInput, messages: GenieMessage[],
+  writer: Writer, shop: Shop, phrases: Phrases, { user, model, modelId, modelMs = MODEL_MS }: TurnInput, messages: GenieMessage[],
   cart: CartView, stats: TurnStats,
 ): Promise<void> {
   /** The cart after a change that no preview has shown yet. */
@@ -221,7 +223,7 @@ async function askModel(
     // Not hasToolCall("ask_user"): a malformed question reaches nobody, so the model has to try again.
     stopWhen: [isStepCount(MAX_STEPS), () => asked],
     maxRetries: 1,
-    timeout: MODEL_MS,
+    timeout: modelMs,
     providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
     prepareStep: () => {
       stats.model_calls += 1;

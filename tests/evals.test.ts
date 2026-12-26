@@ -269,6 +269,17 @@ describe("the model provider", () => {
       },
     });
 
+  it("is not blamed for the pauses of --rpm: they do not use up the time a turn may take", async () => {
+    // The same clock, a thousand times faster.
+    const inTime = AbortSignal.timeout.bind(AbortSignal);
+    const clock = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => inTime(ms / 1000));
+    const dish = await findDish(db, `${SAFE} AND d.price <= 300 AND d.spice_level >= 3`);
+    const pace = () => new Promise<void>((done) => setTimeout(done, 100));
+    const result = await runCase({ db, test: base, agent: "genie", model: scripted(search, add(dish.id), "Added."), pace });
+    clock.mockRestore();
+    expect(result).toMatchObject({ status: "passed", failures: [] });
+  });
+
   it("keeps the reason when Google reports the error inside the stream, as a plain object", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const error = { message: "The model is overloaded.", code: 503 };
