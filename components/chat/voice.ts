@@ -48,6 +48,11 @@ export function useDictation(onDone: (words: string) => void) {
   const [words, setWords] = useState("");
   const [error, setError] = useState<string | null>(null);
   const current = useRef<Recognizer | null>(null);
+  // The page can change while the user talks, so the newest version is called.
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
 
   useEffect(() => {
     setSupported(recognizerClass() !== undefined);
@@ -73,7 +78,7 @@ export function useDictation(onDone: (words: string) => void) {
     recognizer.onend = () => {
       setListening(false);
       setWords("");
-      if (heard !== "" && !failed) onDone(heard);
+      if (heard !== "" && !failed) done.current(heard);
     };
     speechSynthesis.cancel(); // or the microphone would hear Genie
     setError(null);

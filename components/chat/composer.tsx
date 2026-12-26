@@ -11,7 +11,11 @@ interface ComposerProps {
 export function Composer({ busy, lang, onSend }: ComposerProps) {
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
-  const voice = useDictation((words) => send(`${text} ${words}`));
+  const voice = useDictation((words) => {
+    const all = `${text} ${words}`.trim();
+    if (busy) setText(all); // Genie is already answering something else, so the words wait in the box.
+    else send(all);
+  });
   const shown = voice.listening ? `${text} ${voice.words}`.trimStart() : text;
 
   // The box grows with its text. CSS caps the height.
